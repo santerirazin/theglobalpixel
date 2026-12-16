@@ -3,6 +3,7 @@
 import { Minus, Plus, RotateCcw, ScanSearch } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { createClient } from "@/lib/supabase/client";
 
 type Point = { x: number; y: number };
 type Camera = { zoom: number; panX: number; panY: number };
@@ -168,17 +169,24 @@ export default function PixelMap() {
   const pixelId = detailPoint ? detailPoint.y * WORLD + detailPoint.x + 1 : null;
 
   useEffect(() => {
-    if (!selected) { setPixelRecord(null); return; }
-    if (!isSupabaseConfigured()) { setPixelRecord(null); return; }
+    if (!selected) { setPixelRecord(null); setPixelLoading(false); return; }
+    if (!isSupabaseConfigured()) { setPixelRecord(null); setPixelLoading(false); return; }
     const id = selected.y * WORLD + selected.x + 1;
     const controller = new AbortController();
     setPixelRecord(null);
     setPixelLoading(true);
-    fetch(`/api/pixels/${id}`, { signal: controller.signal })
-      .then(async (response) => {
-        if (!response.ok) throw new Error("Pixel data is unavailable");
-        return response.json() as Promise<PixelRecord>;
-      })
+    const supabase = createClient();
+    async function loadPixel() {
+      const { data: pixel, error } = await supabase.from("pixels").select("id, x, y, status, owner_id").eq("id", id).maybeSingle();
+      if (error || !pixel) throw new Error("Pixel data is unavailable");
+      const [listingResult, ownerResult] = await Promise.all([
+        pixel.status === "listed" ? supabase.from("listings").select("price_cents").eq("pixel_id", pixel.id).eq("status", "active").maybeSingle() : Promise.resolve({ data: null, error: null }),
+        pixel.owner_id ? supabase.from("profiles").select("username").eq("id", pixel.owner_id).maybeSingle() : Promise.resolve({ data: null, error: null }),
+      ]);
+      if (listingResult.error || ownerResult.error) throw new Error("Pixel detail data is unavailable");
+      return { ...pixel, listing: listingResult.data, owner: ownerResult.data } as PixelRecord;
+    }
+    void loadPixel()
       .then((record) => { if (!controller.signal.aborted) setPixelRecord(record); })
       .catch(() => { if (!controller.signal.aborted) setPixelRecord(null); })
       .finally(() => { if (!controller.signal.aborted) setPixelLoading(false); });
@@ -187,7 +195,7 @@ export default function PixelMap() {
 
   return (
     <div className="explore-shell">
-      <header className="explore-header"><div><a className="back-link" href="/">← The Global Pixel</a><h1>Explore the universe</h1><p>One million coordinates. Every pixel is open for purchase.</p></div><div className="universe-count"><strong className="financial-data">1,000,000</strong><span>pixels · all available</span></div></header>
+      <header className="explore-header"><div><h1>Explore the universe</h1><p>One million coordinates. Every pixel is open for purchase.</p></div><div className="universe-count"><strong className="financial-data">1,000,000</strong><span>pixels · all available</span></div></header>
       <section className="explore-layout" aria-label="Interactive pixel map">
         <div className="map-frame"><div className="canvas-label"><ScanSearch size={14} /> PIXEL UNIVERSE <span>1000 × 1000</span></div>
           <div className="canvas-wrap"><canvas ref={canvasRef} aria-label="Interactive map of one million pixels. Drag to pan, scroll or use controls to zoom, click a coordinate to select." className={isDragging ? "dragging" : ""} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp} onPointerLeave={onPointerLeave} onWheel={onWheel} /></div>

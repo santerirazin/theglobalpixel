@@ -1,4 +1,5 @@
 import { ArrowDownRight, ArrowRight, ArrowUpRight, Compass, Globe2, Layers3, MoveUpRight } from "lucide-react";
+import Link from "next/link";
 import AccountNav from "@/components/navigation/AccountNav";
 
 const grid = Array.from({ length: 324 }, (_, i) => {
@@ -19,7 +20,7 @@ export default function Home() {
       <header className="site-header shell">
         <Wordmark />
         <nav className="desktop-nav" aria-label="Main navigation">
-          <a className="active" href="#marketplace">Marketplace</a><a href="/explore">Explore</a><a href="#portfolio">Portfolio</a><a href="#activity">Activity</a>
+          <a className="active" href="#marketplace">Marketplace</a><Link href="/explore">Explore</Link><a href="#portfolio">Portfolio</a><a href="#activity">Activity</a>
         </nav>
         <AccountNav />
       </header>
@@ -29,7 +30,7 @@ export default function Home() {
           <div className="eyebrow"><span className="live-dot" /> A GLOBAL MARKETPLACE FOR DIGITAL OWNERSHIP</div>
           <h1 id="hero-title">Own a piece of<br />the digital <span>universe.</span></h1>
           <p className="hero-intro">Discover, collect and trade unique pixels in a global digital marketplace.</p>
-          <div className="hero-actions"><a className="button" href="/explore">Explore the map <ArrowRight size={16} /></a><a className="text-link" href="#marketplace">Explore marketplace <ArrowUpRight size={15} /></a></div>
+          <div className="hero-actions"><Link className="button" href="/explore">Explore the map <ArrowRight size={16} /></Link><a className="text-link" href="#marketplace">Explore marketplace <ArrowUpRight size={15} /></a></div>
           <div className="hero-note"><span className="note-line" />A finite universe of 1,000,000 unique digital assets</div>
         </div>
         <div className="universe-card" id="explore" aria-label="Illustrative preview of the pixel universe">
@@ -60,7 +61,7 @@ export default function Home() {
         <div className="steps"><article className="step"><span className="step-number">01</span><div className="step-icon"><Compass size={18} /></div><h3>Explore</h3><p>Navigate a finite world of unique digital pixels.</p><ArrowDownRight className="step-arrow" size={17} /></article><article className="step"><span className="step-number">02</span><div className="step-icon"><Layers3 size={18} /></div><h3>Collect</h3><p>Choose coordinates and build a collection that is yours.</p><ArrowDownRight className="step-arrow" size={17} /></article><article className="step"><span className="step-number">03</span><div className="step-icon"><MoveUpRight size={18} /></div><h3>Trade</h3><p>List owned pixels and exchange them in the marketplace.</p><span className="step-demo">DEMO CREDITS ONLY</span></article></div>
       </section>
 
-      <section className="cta shell" id="signin"><div><div className="section-label">YOUR COORDINATES ARE WAITING <span className="label-rule" /></div><h2>Start with a single pixel.</h2></div><a className="button" href="/explore">Explore the universe <ArrowRight size={16} /></a></section>
+      <section className="cta shell" id="signin"><div><div className="section-label">YOUR COORDINATES ARE WAITING <span className="label-rule" /></div><h2>Start with a single pixel.</h2></div><Link className="button" href="/explore">Explore the universe <ArrowRight size={16} /></Link></section>
       <footer className="footer shell"><Wordmark /><span>© 2026 The Global Pixel</span><span className="footer-disclaimer">Demo marketplace · Test credits only</span><a href="#top">Back to top ↑</a></footer>
     </main>
   );

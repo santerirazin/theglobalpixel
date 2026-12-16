@@ -40,14 +40,14 @@ export default function AuthForm() {
           password,
           options: {
             data: { username: username.trim().toLowerCase() },
-            emailRedirectTo: `${window.location.origin}/auth/callback?next=/profile`,
+            emailRedirectTo: `${window.location.origin}${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/auth/callback/?next=/profile`,
           },
         });
         if (authError) throw authError;
         setMessage("Check your email for a confirmation link. Your profile will be created after confirmation.");
       } else if (mode === "recovery") {
         const { error: authError } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-          redirectTo: `${window.location.origin}/auth/callback?next=/reset-password`,
+          redirectTo: `${window.location.origin}${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/auth/callback/?next=/reset-password`,
         });
         if (authError) throw authError;
         setMessage("If an account exists for that address, a password reset link is on its way.");
