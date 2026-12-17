@@ -19,6 +19,7 @@ const secondary = [
   { href: "/about", label: "About", icon: Info },
   { href: "/help", label: "Help & Support", icon: CircleHelp },
 ];
+const mobileNavigation = [primary[1], primary[2], primary[3], primary[4], primary[5]];
 const themeIcon = { dark: Moon, light: Sun, system: Monitor };
 
 export default function PlatformNavigation() {
@@ -62,12 +63,12 @@ export default function PlatformNavigation() {
       <Link className="platform-mobile-brand" href="/" aria-label="The Global Pixel home"><span className="mark" aria-hidden="true"><i /><i /><i /><i /></span><span>GLOBAL PIXEL</span></Link>
       <form className="platform-search" role="search" onSubmit={search}><Search size={18} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Pixel ID or X, Y" aria-label="Search pixel ID or coordinates" /><span>Enter</span></form>
       <div className="platform-top-actions">
-        <div className="theme-switch-wrap"><button className="platform-theme-button" aria-label={`Theme: ${theme}`} aria-expanded={themeOpen} onClick={() => setThemeOpen((open) => !open)}><ThemeIcon size={18} /><span>{theme === "system" ? "System" : theme === "dark" ? "Dark" : "Light"}</span></button>{themeOpen && <div className="theme-switch-menu" role="group" aria-label="Choose theme">{(["system", "dark", "light"] as ThemePreference[]).map((choice) => { const Icon = themeIcon[choice]; return <button key={choice} onClick={() => { setTheme(choice); setThemeOpen(false); }}>{<Icon size={16} />}{choice === "system" ? "System" : choice[0].toUpperCase() + choice.slice(1)}</button>; })}</div>}</div>
-        <div className="theme-switch-wrap"><button className="platform-theme-button platform-notifications-button" aria-label="Notifications" aria-expanded={notificationsOpen} onClick={() => setNotificationsOpen((open) => !open)}><Bell size={18} /><span>Notifications</span></button>{notificationsOpen && <div className="theme-switch-menu notification-menu" role="status"><strong>Notifications</strong><span>Email delivery is not enabled. There are no notifications to display.</span></div>}</div>
+        <div className="theme-switch-wrap" onMouseEnter={() => { if (window.matchMedia("(hover: hover)").matches) setThemeOpen(true); }} onMouseLeave={() => { if (window.matchMedia("(hover: hover)").matches) setThemeOpen(false); }} onFocus={() => setThemeOpen(true)} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setThemeOpen(false); }}><button className="platform-theme-button" aria-label={`Theme: ${theme}`} aria-expanded={themeOpen} onClick={() => { if (!window.matchMedia("(hover: hover)").matches) setThemeOpen((open) => !open); }}><ThemeIcon size={18} /><span>{theme === "system" ? "System" : theme === "dark" ? "Dark" : "Light"}</span></button>{themeOpen && <div className="theme-switch-menu" role="group" aria-label="Choose theme">{(["system", "dark", "light"] as ThemePreference[]).map((choice) => { const Icon = themeIcon[choice]; return <button key={choice} onClick={() => { setTheme(choice); setThemeOpen(false); }}>{<Icon size={16} />}{choice === "system" ? "System" : choice[0].toUpperCase() + choice.slice(1)}</button>; })}</div>}</div>
+        <div className="theme-switch-wrap" onMouseEnter={() => { if (window.matchMedia("(hover: hover)").matches) setNotificationsOpen(true); }} onMouseLeave={() => { if (window.matchMedia("(hover: hover)").matches) setNotificationsOpen(false); }}><button className="platform-theme-button platform-notifications-button" aria-label="Notifications" aria-expanded={notificationsOpen} onFocus={() => { if (window.matchMedia("(hover: hover)").matches) setNotificationsOpen(true); }} onBlur={(event) => { if (!event.currentTarget.parentElement?.contains(event.relatedTarget as Node | null)) setNotificationsOpen(false); }} onClick={(event) => { const hasHover = window.matchMedia("(hover: hover)").matches; if (!hasHover) setNotificationsOpen((open) => !open); else if (event.detail === 0) setNotificationsOpen(true); }}><Bell size={18} /><span>Notifications</span></button>{notificationsOpen && <div className="theme-switch-menu notification-menu" role="status"><strong>Notifications</strong><span>Email delivery is not enabled. There are no notifications to display.</span></div>}</div>
         <Link className="platform-settings-shortcut" href="/settings" aria-label="Settings"><Settings2 size={18} /><span>Settings</span></Link>
         <AccountNav />
       </div>
     </header>
-    <nav className="platform-bottom-nav" aria-label="Mobile navigation">{navLinks(primary)}</nav>
+    <nav className="platform-bottom-nav" aria-label="Mobile navigation">{navLinks(mobileNavigation)}</nav>
   </>;
 }

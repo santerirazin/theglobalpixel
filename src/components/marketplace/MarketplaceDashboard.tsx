@@ -136,7 +136,7 @@ export default function MarketplaceDashboard() {
 
       <section className="market-section glass market-activity" id="activity"><div className="market-section-head"><div><span className="market-overline">VERIFIED TRANSACTIONS</span><h2>Recent sales</h2><p>Completed sales recorded by the database.</p></div><button className="icon-button" onClick={() => void load()} aria-label="Refresh sales"><RefreshCw size={15} /></button></div>{trades.length ? <div className="listing-table"><div className="trade-row trade-labels"><span>PIXEL</span><span>SALE PRICE</span><span>TYPE</span><span>DATE</span></div>{trades.map((trade) => <article className="trade-row" key={trade.id}><span>#{String(trade.pixel_id).padStart(6, "0")}</span><strong className="financial-data">{money(trade.price_cents)}</strong><span>{trade.sale_type === "secondary" ? `Resale · ${money(trade.fee_cents)} fee` : "Initial sale"}</span><span>{new Intl.DateTimeFormat("en-US", { dateStyle: "medium" }).format(new Date(trade.created_at))}</span></article>)}</div> : <div className="market-empty"><strong>No completed sales yet</strong><span>Sale history will show here after the first verified transaction.</span></div>}</section>
 
-      <footer className="market-disclaimer">Demo marketplace · Test credits only · Asking prices are not completed sales. Digital pixel ownership is not an investment or promise of returns.</footer>
+      <footer className="market-disclaimer">Pixel resale prices can rise or fall. An owner may earn a profit only if a completed resale price exceeds their costs; neither demand nor profit is guaranteed. Demo credits have no cash value and cannot be withdrawn.</footer>
     </div>
   </main>;
 }

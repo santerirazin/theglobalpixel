@@ -4,8 +4,8 @@ import { ThemeProvider } from "@/components/theme/ThemeProvider";
 import PlatformNavigation from "@/components/navigation/PlatformNavigation";
 
 export const metadata: Metadata = {
-  title: "The Global Pixel — A Global Marketplace for Digital Ownership",
-  description: "Discover, collect and trade unique pixels in a global digital marketplace.",
+  title: "The Global Pixel — Own and Trade One Million Pixels",
+  description: "Own a unique coordinate in a finite digital pixel market. Explore, color, list, and track real resale activity.",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

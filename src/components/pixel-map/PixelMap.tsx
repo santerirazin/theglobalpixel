@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Crosshair, LocateFixed, Minus, Plus, RotateCcw, ScanSearch, Search, SquareDashedMousePointer } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/client";
 
@@ -162,6 +162,20 @@ export default function PixelMap() {
   }, [baseScale, dimensions]);
 
   useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const handleWheel = (event: WheelEvent) => {
+      if (!event.cancelable) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const rect = canvas.getBoundingClientRect();
+      zoomAt(Math.exp(-event.deltaY * 0.001), { x: event.clientX - rect.left, y: event.clientY - rect.top });
+    };
+    canvas.addEventListener("wheel", handleWheel, { passive: false });
+    return () => canvas.removeEventListener("wheel", handleWheel);
+  }, [zoomAt]);
+
+  useEffect(() => {
     if (!dimensions.width || !dimensions.height || !scale || !isSupabaseConfigured()) { setVisiblePixels(new Map()); return; }
     if (mapFilter === "unowned") { setVisiblePixels(new Map()); return; }
     const controller = new AbortController();
@@ -235,11 +249,6 @@ export default function PixelMap() {
       setSelectionRect(null);
     }
     pointerRef.current = null; if (!pointersRef.current.size) setIsDragging(false);
-  }
-
-  function onWheel(event: ReactWheelEvent<HTMLCanvasElement>) {
-    event.preventDefault(); const rect = event.currentTarget.getBoundingClientRect();
-    zoomAt(Math.exp(-event.deltaY * 0.001), { x: event.clientX - rect.left, y: event.clientY - rect.top });
   }
 
   useEffect(() => {
@@ -316,7 +325,7 @@ export default function PixelMap() {
     {mapError && <p className="market-notice error map-error" role="status">{mapError}</p>}
     <section className="explore-layout" aria-label="Interactive pixel map">
       <div className="map-frame"><div className="canvas-label"><ScanSearch size={15} /> PIXEL UNIVERSE <span>1000 × 1000</span><select aria-label="Map visualization filter" value={mapFilter} onChange={(event) => setMapFilter(event.target.value as MapFilter)}>{FILTERS.map((filter) => <option value={filter.value} key={filter.value}>{filter.label}</option>)}</select></div>
-        <div className="canvas-wrap"><canvas ref={canvasRef} aria-label="Interactive map. Drag to pan, pinch or scroll to zoom, and select coordinates. Shift-click or enable area selection to select multiple pixels." className={isDragging ? "dragging" : ""} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp} onPointerLeave={() => { if (!pointerRef.current) { setHovered(null); setHoverScreen(null); } }} onWheel={onWheel} />
+        <div className="canvas-wrap"><canvas ref={canvasRef} aria-label="Interactive map. Drag to pan, pinch or scroll to zoom, and select coordinates. Shift-click or enable area selection to select multiple pixels." className={isDragging ? "dragging" : ""} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp} onPointerLeave={() => { if (!pointerRef.current) { setHovered(null); setHoverScreen(null); } }} />
           {hovered && hoverScreen && <div className="map-tooltip" style={{ left: Math.min(hoverScreen.x + 14, dimensions.width - 235), top: Math.max(hoverScreen.y - 112, 8) }}><strong>Pixel #{String(hovered.y * WORLD + hovered.x + 1).padStart(6, "0")}</strong><span>Coordinates {hovered.x}, {hovered.y}</span><span>Status · {hoverRecord?.status ?? tooltipPixel?.status ?? (isSupabaseConfigured() ? "Loading…" : "Available")}</span><span className="tooltip-color"><i style={{ backgroundColor: hoverRecord?.color ?? tooltipPixel?.color ?? DEFAULT_COLOR }} />Color · {hoverRecord?.color ?? tooltipPixel?.color ?? DEFAULT_COLOR}</span><span>Owner · {hoverRecord ? hoverRecord.is_mine ? `You (@${hoverRecord.owner_username})` : hoverRecord.owner_username ? `@${hoverRecord.owner_username}` : "Unowned" : isSupabaseConfigured() ? "Loading…" : "Unavailable"}</span>{(hoverRecord?.asking_price_cents ?? tooltipPixel?.asking_price_cents) != null && <span>Asking · {new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format((hoverRecord?.asking_price_cents ?? tooltipPixel?.asking_price_cents ?? 0) / 100)}</span>}</div>}
           <div className="map-floating-toolbar" aria-label="Map tools"><button aria-label="Zoom in" onClick={() => zoomAt(1.4)}><Plus size={16} /></button><span>{Math.round(camera.zoom * 100)}%</span><button aria-label="Zoom out" onClick={() => zoomAt(1 / 1.4)}><Minus size={16} /></button><button aria-label="Center map" onClick={() => centerOn(selected ?? { x: 499, y: 499 }, Math.max(camera.zoom, 12))}><LocateFixed size={15} /></button><button aria-label="Reset map view" onClick={() => { setCamera({ zoom: 1, panX: 0, panY: 0 }); setSelectionRect(null); }}><RotateCcw size={14} /></button><button className={selectionMode ? "active" : ""} aria-label={selectionMode ? "Disable area selection" : "Enable area selection"} onClick={() => setSelectionMode((enabled) => !enabled)}><SquareDashedMousePointer size={15} /></button></div>
           <div className="map-map-label"><Crosshair size={12} />{selected ? `${selected.x}, ${selected.y}` : "1000 × 1000"} <span>· {selectionCount} selected</span></div>
