@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ChevronDown, CircleUserRound } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
@@ -35,5 +36,5 @@ export default function AccountNav() {
   }, [configured]);
 
   if (!user) return <div className="header-actions"><Link className="signin" href="/signin">Sign in</Link><Link className="button button-small" href="/signin">Connect account</Link></div>;
-  return <div className="header-actions"><Link className="account-link" href="/profile">@{username || "account"}</Link><SignOutButton /></div>;
+  return <details className="account-menu"><summary><CircleUserRound size={17} /><span>@{username || "account"}</span><ChevronDown size={13} /></summary><div className="account-menu-panel"><Link href="/portfolio">My Pixels</Link><Link href="/profile">My Account</Link><Link href="/settings">Settings</Link><Link href="/policies">Policies</Link><Link href="/help">Help & Tutorial</Link><SignOutButton /></div></details>;
 }

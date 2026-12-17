@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
@@ -12,11 +12,14 @@ export default function AuthForm() {
   const [mode, setMode] = useState<Mode>("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [rememberMe, setRememberMe] = useState(true);
   const [username, setUsername] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const configured = isSupabaseConfigured();
+
+  useEffect(() => { setRememberMe(localStorage.getItem("tgp-remember-me") !== "false"); }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -33,18 +36,21 @@ export default function AuthForm() {
 
     setBusy(true);
     try {
+      if (mode === "signin") { localStorage.setItem("tgp-remember-me", String(rememberMe)); localStorage.setItem("tgp-active-session", String(rememberMe)); }
+      else if (mode === "signup") { localStorage.setItem("tgp-remember-me", "true"); localStorage.setItem("tgp-active-session", "true"); }
       const supabase = createClient();
       if (mode === "signup") {
-        const { error: authError } = await supabase.auth.signUp({
+        const { data, error: authError } = await supabase.auth.signUp({
           email: email.trim(),
           password,
           options: {
-            data: { username: username.trim().toLowerCase() },
-            emailRedirectTo: `${window.location.origin}${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/auth/callback/?next=/profile`,
+            data: { username: username.trim().toLowerCase(), tutorial_pending: true },
+            emailRedirectTo: `${window.location.origin}${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/auth/callback/?next=/`,
           },
         });
         if (authError) throw authError;
-        setMessage("Check your email for a confirmation link. Your profile will be created after confirmation.");
+        if (data.session) { router.replace("/?tutorial=1"); router.refresh(); }
+        else setMessage("Check your email for a confirmation link. Your profile will be created after confirmation.");
       } else if (mode === "recovery") {
         const { error: authError } = await supabase.auth.resetPasswordForEmail(email.trim(), {
           redirectTo: `${window.location.origin}${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/auth/callback/?next=/reset-password`,
@@ -54,7 +60,7 @@ export default function AuthForm() {
       } else {
         const { error: authError } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
         if (authError) throw authError;
-        router.replace("/profile");
+        router.replace("/");
         router.refresh();
       }
     } catch (caught) {
@@ -73,6 +79,7 @@ export default function AuthForm() {
         {mode === "signup" && <label>Public username<input autoComplete="username" minLength={3} maxLength={24} pattern="[A-Za-z0-9_]{3,24}" required value={username} onChange={(event) => setUsername(event.target.value)} placeholder="pixelcollector" /></label>}
         <label>Email address<input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" /></label>
         {mode !== "recovery" && <label>Password<input type="password" autoComplete={mode === "signup" ? "new-password" : "current-password"} minLength={10} maxLength={128} required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="At least 10 characters" /></label>}
+        {mode === "signin" && <label className="remember-field"><input type="checkbox" checked={rememberMe} onChange={(event) => setRememberMe(event.target.checked)} /> Remember me</label>}
         {error && <p className="auth-message auth-error" role="alert">{error}</p>}
         {message && <p className="auth-message auth-success" role="status">{message}</p>}
         <button className="button auth-submit" type="submit" disabled={busy}>{busy ? "Please wait…" : mode === "signup" ? "Create account" : mode === "recovery" ? "Send reset link" : "Sign in"}</button>

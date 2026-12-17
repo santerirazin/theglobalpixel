@@ -15,12 +15,13 @@ export default function AuthCallbackPage() {
     async function exchangeCode() {
       const code = new URLSearchParams(window.location.search).get("code");
       if (!code || !isSupabaseConfigured()) { setError("This sign-in link is invalid or has expired."); return; }
-      const { error: authError } = await createClient().auth.exchangeCodeForSession(code);
+      const { data, error: authError } = await createClient().auth.exchangeCodeForSession(code);
       if (!active) return;
       if (authError) setError("This sign-in link is invalid or has expired. Request a new one and try again.");
       else {
-        const requestedNext = new URLSearchParams(window.location.search).get("next") ?? "/profile";
-        const next = requestedNext.startsWith("/") && !requestedNext.startsWith("//") ? requestedNext : "/profile";
+        const requestedNext = new URLSearchParams(window.location.search).get("next") ?? "/";
+        const isFirstRegistration = data.session?.user.user_metadata?.tutorial_pending === true;
+        const next = isFirstRegistration ? "/?tutorial=1" : requestedNext.startsWith("/") && !requestedNext.startsWith("//") ? requestedNext : "/";
         router.replace(next);
       }
     }

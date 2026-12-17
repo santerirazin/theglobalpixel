@@ -14,6 +14,16 @@ export type Database = {
       create_pixel_listing: { Args: { p_pixel_id: number; p_price_cents: number }; Returns: string };
       cancel_pixel_listing: { Args: { p_listing_id: string }; Returns: undefined };
       purchase_pixel: { Args: { p_pixel_id: number; p_idempotency_key: string }; Returns: Database["public"]["Tables"]["trades"]["Row"] };
+      set_pixel_colors: { Args: { p_pixel_ids: number[]; p_color: string }; Returns: number };
+      market_summary: { Args: Record<PropertyKey, never>; Returns: { completed_trades: number; total_volume_cents: number; average_sale_cents: number | null; latest_sale_cents: number | null; active_listings: number; lowest_asking_cents: number | null }[] };
+      portfolio_summary: { Args: Record<PropertyKey, never>; Returns: { owned_pixels: number; total_purchase_cost_cents: number; current_listings: number; demo_balance_cents: number }[] };
+      delete_current_account: { Args: Record<PropertyKey, never>; Returns: undefined };
+      get_pixel_detail: { Args: { p_pixel_id: number }; Returns: { pixel_id: number; x: number; y: number; status: "available" | "owned" | "listed"; color: string; owner_username: string | null; is_mine: boolean; asking_price_cents: number | null; primary_price_cents: number | null; ownership_changes: number }[] };
+      get_map_pixels: { Args: { p_min_x: number; p_max_x: number; p_min_y: number; p_max_y: number; p_filter?: string }; Returns: { id: number; x: number; y: number; status: "available" | "owned" | "listed"; color: string; asking_price_cents: number | null }[] };
+      my_owned_pixels: { Args: Record<PropertyKey, never>; Returns: { id: number; x: number; y: number; status: "available" | "owned" | "listed"; color: string; updated_at: string }[] };
+      my_active_listings: { Args: Record<PropertyKey, never>; Returns: { id: string; pixel_id: number; price_cents: number; created_at: string }[] };
+      my_market_activity: { Args: Record<PropertyKey, never>; Returns: { trade_id: string; pixel_id: number; side: "purchase" | "sale"; price_cents: number; fee_cents: number; created_at: string }[] };
+      my_pixel_history: { Args: Record<PropertyKey, never>; Returns: { id: number; pixel_id: number; direction: "received" | "transferred"; previous_owner_exists: boolean; created_at: string }[] };
     };
     Tables: {
       profiles: Table<
@@ -22,9 +32,9 @@ export type Database = {
         { username?: string; avatar_url?: string | null }
       >;
       pixels: Table<
-        { id: number; x: number; y: number; status: "available" | "owned" | "listed"; owner_id: string | null; created_at: string },
-        { id: number; x: number; y: number; status?: "available" | "owned" | "listed"; owner_id?: string | null; created_at?: string },
-        { status?: "available" | "owned" | "listed"; owner_id?: string | null }
+        { id: number; x: number; y: number; status: "available" | "owned" | "listed"; owner_id: string | null; color: string; created_at: string; updated_at: string },
+        { id: number; x: number; y: number; status?: "available" | "owned" | "listed"; owner_id?: string | null; color?: string; created_at?: string; updated_at?: string },
+        { status?: "available" | "owned" | "listed"; owner_id?: string | null; color?: string; updated_at?: string }
       >;
       listings: Table<
         { id: string; pixel_id: number; seller_id: string; price_cents: number; status: "active" | "cancelled" | "sold"; created_at: string; updated_at: string },
@@ -56,8 +66,18 @@ export type Database = {
         { key: string; value: Json; updated_at?: string },
         { value?: Json; updated_at?: string }
       >;
+      user_settings: Table<
+        { user_id: string; theme: "system" | "dark" | "light"; notifications_enabled: boolean; tutorial_completed: boolean; created_at: string; updated_at: string },
+        { user_id: string; theme?: "system" | "dark" | "light"; notifications_enabled?: boolean; tutorial_completed?: boolean; created_at?: string; updated_at?: string },
+        { theme?: "system" | "dark" | "light"; notifications_enabled?: boolean; tutorial_completed?: boolean; updated_at?: string }
+      >;
     };
-    Views: Record<string, never>;
+    Views: {
+      marketplace_listings: { Row: { id: string; pixel_id: number; x: number; y: number; color: string; price_cents: number; created_at: string; username: string }; Relationships: [] };
+      public_market_activity: { Row: { id: string; pixel_id: number; price_cents: number; fee_cents: number; created_at: string; sale_type: "initial" | "secondary" }; Relationships: [] };
+      public_pixel_history: { Row: { id: number; pixel_id: number; created_at: string }; Relationships: [] };
+      public_profiles: { Row: { username: string; avatar_url: string | null; created_at: string }; Relationships: [] };
+    };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;
   };

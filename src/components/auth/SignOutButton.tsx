@@ -5,5 +5,5 @@ import { createClient } from "@/lib/supabase/client";
 
 export default function SignOutButton() {
   const router = useRouter();
-  return <button className="signout-button" onClick={async () => { await createClient().auth.signOut(); router.replace("/"); router.refresh(); }}>Sign out</button>;
+  return <button className="signout-button" onClick={async () => { await createClient().auth.signOut(); localStorage.removeItem("tgp-active-session"); router.replace("/"); router.refresh(); }}>Sign out</button>;
 }
