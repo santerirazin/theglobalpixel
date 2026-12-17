@@ -1,6 +1,6 @@
 # The Global Pixel
 
-The Global Pixel is a digital ownership marketplace. The site is built as a static Next.js export for GitHub Pages at `https://santerirazin.github.io/theglobalpixel/`. All 1,000,000 coordinates are available in the database migration.
+The Global Pixel is a digital ownership marketplace. The site is built as a static Next.js export for GitHub Pages at `https://santerirazin.github.io/theglobalpixel/`. The foundation migration creates all 1,000,000 coordinates in the initial open state; verified purchases update their ownership status.
 
 ## Run locally
 
@@ -35,20 +35,22 @@ GitHub Pages only serves static files; it cannot run Next.js middleware or API r
 2. Copy `.env.example` to `.env.local` for local work and replace both placeholders with the project's URL and publishable key.
 3. In the Supabase Dashboard, open **SQL Editor**, paste and run `supabase/migrations/20261216010000_marketplace_foundation.sql`. It creates the tables and Row Level Security policies, then seeds the full 1000 × 1000 universe as available pixels.
 4. In **Authentication → URL Configuration**, set the Site URL to `https://santerirazin.github.io/theglobalpixel/` and allow both `https://santerirazin.github.io/theglobalpixel/auth/callback/` and `http://localhost:3000/auth/callback/`.
-5. Add the public URL and publishable key as GitHub Actions variables as described above, then redeploy.
+5. Run `supabase/migrations/20261217010000_demo_marketplace.sql` in the SQL Editor to enable Phase 4 trading. It sets an initial demo price of $1 per open pixel, grants each account $100 in test credits once, and installs atomic purchase/list/cancel functions. To use different demo values, edit `primary_pixel_price_cents` or `initial_demo_credit_cents` in the `settings` table from the Supabase SQL Editor after running the migration.
+6. Add the public URL and publishable key as GitHub Actions variables as described above, then redeploy.
 
-The migration intentionally gives users read access to public market data and their own wallet, and only allows users to update their own username and avatar URL. Ownership, wallet balances, listings and transaction history have no client write policies. Atomic trading functions are Phase 4.
+The migrations intentionally give users read access to public market data and their own wallet, and only allow users to update their own username and avatar URL. Ownership, wallet balances, listings and transaction history have no client write policies; all changes go through authenticated PostgreSQL functions in the Phase 4 migration. The functions process each purchase, balance change, ownership transfer, fee and history record in one database transaction.
 
 ## Current scope
 
 - Responsive dark interface with Inter typography and shared design tokens.
-- Homepage with marketplace navigation, universe preview, market overview, transaction empty state, and product introduction.
+- Homepage with marketplace navigation, universe preview, product introduction, and links to current marketplace inventory and verified activity.
 - Interactive 1000 × 1000 Canvas map at `/explore`, with zoom, pan, touch/pointer support, coordinate selection, and permanent row-major pixel IDs.
-- All one million coordinates are seeded as available; prices and purchase execution await Phase 4 trading operations.
+- All one million coordinates are seeded as available. The map shows current status for selected pixels and links into the marketplace.
 - Supabase browser client with PKCE authentication for static hosting.
 - Email sign-up, sign-in, sign-out, password recovery, account callback, and editable username/avatar profile.
 - PostgreSQL schema, public pixel seed, auth profile/wallet trigger, indexes, constraints and RLS policies in `supabase/migrations`.
 - Market activity and availability are explicitly shown as unavailable until verified backend data exists.
-- Trading, listings, demo credits and completed-sale analytics are planned for later phases.
+- Marketplace at `/marketplace` with one-time demo credits, open-pixel purchases, member listings, listing cancellation, secondary-market buys and verified transaction history.
+- Integer-cent accounting, atomic PostgreSQL trade functions, idempotency keys and a 3% secondary-sale fee. Demo-only configuration starts at $1 per open pixel and $100 test credits per account.
 
-The database schema and auth flows are ready to connect, but become active only after you create a Supabase project, run the migration, and supply its public keys. This setup has not been independently security reviewed.
+The database schema and auth flows become active after you create a Supabase project, run both migrations, and supply its public keys. The live marketplace cannot trade until the Phase 4 migration has been run in Supabase. This setup has not been independently security reviewed.

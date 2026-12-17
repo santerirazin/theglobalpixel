@@ -20,7 +20,7 @@ export default function Home() {
       <header className="site-header shell">
         <Wordmark />
         <nav className="desktop-nav" aria-label="Main navigation">
-          <a className="active" href="#marketplace">Marketplace</a><Link href="/explore">Explore</Link><a href="#portfolio">Portfolio</a><a href="#activity">Activity</a>
+          <Link className="active" href="/marketplace">Marketplace</Link><Link href="/explore">Explore</Link><Link href="/profile">Portfolio</Link><Link href="/marketplace#activity">Activity</Link>
         </nav>
         <AccountNav />
       </header>
@@ -45,15 +45,15 @@ export default function Home() {
         <div className="section-label">MARKET OVERVIEW <span className="label-rule" /></div>
         <div className="metrics">
           <article className="metric"><span className="metric-name">Total supply</span><strong className="financial-data">1,000,000</strong><span className="metric-foot">Unique pixels</span></article>
-          <article className="metric"><span className="metric-name">Open for purchase</span><strong className="financial-data">1,000,000</strong><span className="metric-foot">Every coordinate in the universe</span></article>
-          <article className="metric"><span className="metric-name">Unowned coordinates</span><strong className="financial-data">1,000,000</strong><span className="metric-foot">Open to purchase · no owners yet</span></article>
-          <article className="metric"><span className="metric-name">Latest verified sale</span><strong className="financial-data unavailable">—</strong><span className="metric-foot">No verified sales yet</span></article>
+          <article className="metric"><span className="metric-name">Open for purchase</span><strong className="financial-data">Marketplace</strong><span className="metric-foot">See current inventory and listings</span></article>
+          <article className="metric"><span className="metric-name">Owned pixels</span><strong className="financial-data">Live data</strong><span className="metric-foot">Ownership changes as verified trades complete</span></article>
+          <article className="metric"><span className="metric-name">Latest verified sale</span><strong className="financial-data unavailable">See activity</strong><span className="metric-foot">Only completed sales are recorded</span></article>
         </div>
       </section>
 
       <section className="activity-section shell" id="activity">
-        <div className="section-heading"><div><div className="section-label">LIVE MARKET <span className="label-rule" /></div><h2>Activity, as it happens.</h2></div><a className="text-link muted-link" href="#activity">View all activity <ArrowRight size={15} /></a></div>
-        <div className="empty-activity"><div className="activity-icon"><Globe2 size={20} strokeWidth={1.4} /></div><div><h3>No completed sales yet</h3><p>Verified transactions will appear here as the marketplace becomes active.</p></div><span className="empty-state-tag">MARKET DATA PENDING</span></div>
+        <div className="section-heading"><div><div className="section-label">LIVE MARKET <span className="label-rule" /></div><h2>Activity, as it happens.</h2></div><Link className="text-link muted-link" href="/marketplace#activity">View verified sales <ArrowRight size={15} /></Link></div>
+        <div className="empty-activity"><div className="activity-icon"><Globe2 size={20} strokeWidth={1.4} /></div><div><h3>Transparent transaction history</h3><p>Explore completed sales and active asking prices in the marketplace.</p></div><span className="empty-state-tag">DEMO CREDITS ONLY</span></div>
       </section>
 
       <section className="how-section shell" id="portfolio">

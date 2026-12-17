@@ -9,6 +9,12 @@ type Table<Row, Insert, Update> = {
 
 export type Database = {
   public: {
+    Functions: {
+      claim_demo_credits: { Args: Record<PropertyKey, never>; Returns: number };
+      create_pixel_listing: { Args: { p_pixel_id: number; p_price_cents: number }; Returns: string };
+      cancel_pixel_listing: { Args: { p_listing_id: string }; Returns: undefined };
+      purchase_pixel: { Args: { p_pixel_id: number; p_idempotency_key: string }; Returns: Database["public"]["Tables"]["trades"]["Row"] };
+    };
     Tables: {
       profiles: Table<
         { id: string; username: string; avatar_url: string | null; created_at: string },
@@ -52,7 +58,6 @@ export type Database = {
       >;
     };
     Views: Record<string, never>;
-    Functions: Record<string, never>;
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;
   };
