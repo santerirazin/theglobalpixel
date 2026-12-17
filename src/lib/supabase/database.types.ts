@@ -16,6 +16,8 @@ export type Database = {
       purchase_pixel: { Args: { p_pixel_id: number; p_idempotency_key: string }; Returns: Database["public"]["Tables"]["trades"]["Row"] };
       set_pixel_colors: { Args: { p_pixel_ids: number[]; p_color: string }; Returns: number };
       market_summary: { Args: Record<PropertyKey, never>; Returns: { completed_trades: number; total_volume_cents: number; average_sale_cents: number | null; latest_sale_cents: number | null; active_listings: number; lowest_asking_cents: number | null }[] };
+      get_market_analytics: { Args: { p_since: string | null; p_bucket: string }; Returns: { period: string; average_price_cents: number; trade_count: number; volume_cents: number }[] };
+      get_market_price_distribution: { Args: { p_since?: string | null }; Returns: { bucket: number; lowest_price_cents: number; highest_price_cents: number; trade_count: number; volume_cents: number }[] };
       portfolio_summary: { Args: Record<PropertyKey, never>; Returns: { owned_pixels: number; total_purchase_cost_cents: number; current_listings: number; demo_balance_cents: number }[] };
       delete_current_account: { Args: Record<PropertyKey, never>; Returns: undefined };
       get_pixel_detail: { Args: { p_pixel_id: number }; Returns: { pixel_id: number; x: number; y: number; status: "available" | "owned" | "listed"; color: string; owner_username: string | null; is_mine: boolean; asking_price_cents: number | null; primary_price_cents: number | null; ownership_changes: number }[] };

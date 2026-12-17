@@ -36,5 +36,5 @@ export default function AccountNav() {
   }, [configured]);
 
   if (!user) return <div className="header-actions"><Link className="signin" href="/signin">Sign in</Link><Link className="button button-small" href="/signin">Connect account</Link></div>;
-  return <details className="account-menu"><summary><CircleUserRound size={17} /><span>@{username || "account"}</span><ChevronDown size={13} /></summary><div className="account-menu-panel"><Link href="/portfolio">My Pixels</Link><Link href="/profile">My Account</Link><Link href="/settings">Settings</Link><Link href="/policies">Policies</Link><Link href="/help">Help & Tutorial</Link><SignOutButton /></div></details>;
+  return <details className="account-menu"><summary><CircleUserRound size={17} /><span>@{username || "account"}</span><ChevronDown size={13} /></summary><div className="account-menu-panel"><Link href="/profile">My Account</Link><Link href="/settings">Settings</Link><Link href="/settings#security">Security</Link><Link href="/policies">Policies</Link><Link href="/help?tutorial=1">Tutorial & Help</Link><SignOutButton /></div></details>;
 }

@@ -18,6 +18,7 @@ const FILTERS: { value: MapFilter; label: string }[] = [
   { value: "all", label: "All pixels" }, { value: "mine", label: "My pixels" }, { value: "listed", label: "Pixels for sale" },
   { value: "recently-sold", label: "Recently sold" }, { value: "recently-updated", label: "Recently updated" }, { value: "unowned", label: "Unowned pixels" },
 ];
+const COLOR_PRESETS = ["#D4DBE5", "#8EB7FF", "#68D7B5", "#F4C95D", "#F28B82", "#D6A5F5", "#F1A7CE", "#344054"];
 
 export default function PixelMap() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -40,7 +41,6 @@ export default function PixelMap() {
   const [visiblePixels, setVisiblePixels] = useState<Map<number, MapPixel>>(new Map());
   const [mapFilter, setMapFilter] = useState<MapFilter>("all");
   const [searchValue, setSearchValue] = useState("");
-  const [colorDraft, setColorDraft] = useState(DEFAULT_COLOR);
   const [mapError, setMapError] = useState("");
   const [colorBusy, setColorBusy] = useState(false);
   const [themeRevision, setThemeRevision] = useState(0);
@@ -239,18 +239,17 @@ export default function PixelMap() {
     if (!selected) { setPixelRecord(null); setPixelLoading(false); return; }
     if (!isSupabaseConfigured()) { setPixelRecord(null); setPixelLoading(false); return; }
     const id = selected.y * WORLD + selected.x + 1; const controller = new AbortController();
-    setPixelLoading(true); setColorDraft(pixelRecord?.color ?? DEFAULT_COLOR);
+    setPixelLoading(true);
     async function loadPixel() {
       const { data, error } = await createClient().rpc("get_pixel_detail", { p_pixel_id: id });
       if (error || !data?.[0]) throw new Error("Pixel data is unavailable. Apply the latest Supabase migrations.");
       return data[0] as PixelRecord;
     }
-    void loadPixel().then((record) => { if (!controller.signal.aborted) { setPixelRecord(record); setColorDraft(record.color); } })
+    void loadPixel().then((record) => { if (!controller.signal.aborted) setPixelRecord(record); })
       .catch((error: unknown) => { if (!controller.signal.aborted) { setPixelRecord(null); setMapError(error instanceof Error ? error.message : "Pixel detail data is unavailable."); } })
       .finally(() => { if (!controller.signal.aborted) setPixelLoading(false); });
     return () => controller.abort();
   // Keep the selected coordinate as the fetch key; color state is refreshed from the database.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected]);
 
   function centerOn(point: Point, nextZoom = Math.max(camera.zoom, 18)) {
@@ -276,15 +275,15 @@ export default function PixelMap() {
     centerOn({ x: (id - 1) % WORLD, y: Math.floor((id - 1) / WORLD) });
   }
 
-  async function saveColor() {
+  async function saveColor(color: string) {
     if (!selectedIds.length || !pixelRecord?.is_mine || !isSupabaseConfigured()) return;
     setColorBusy(true); setMapError("");
-    const { data, error } = await createClient().rpc("set_pixel_colors", { p_pixel_ids: selectedIds, p_color: colorDraft });
+    const { data, error } = await createClient().rpc("set_pixel_colors", { p_pixel_ids: selectedIds, p_color: color });
     setColorBusy(false);
     if (error) { setMapError(error.message); return; }
     if (data !== selectedIds.length) { setMapError("The selected pixels could not all be updated."); return; }
-    setPixelRecord((record) => record ? { ...record, color: colorDraft.toUpperCase() } : record);
-    setVisiblePixels((current) => { const updated = new Map(current); for (const id of selectedIds) { const item = updated.get(id); if (item) updated.set(id, { ...item, color: colorDraft.toUpperCase() }); } return updated; });
+    setPixelRecord((record) => record ? { ...record, color: color.toUpperCase() } : record);
+    setVisiblePixels((current) => { const updated = new Map(current); for (const id of selectedIds) { const item = updated.get(id); if (item) updated.set(id, { ...item, color: color.toUpperCase() }); } return updated; });
   }
 
   const tooltipPixel = hovered ? visiblePixels.get(hovered.y * WORLD + hovered.x + 1) : null;
@@ -307,7 +306,7 @@ export default function PixelMap() {
       <aside className="pixel-panel" aria-live="polite"><div className="panel-top"><span>PIXEL DETAILS</span>{selected && <><span className="available-dot" />{statusLabel.toUpperCase()}</>}</div>
           {pixelId ? <><div className="selected-id"><small>PIXEL ID {selected ? "· SELECTED" : "· HOVER"}</small><strong className="financial-data">#{String(pixelId).padStart(6, "0")}</strong></div><div className="detail-list"><div><span>Coordinates</span><strong className="financial-data">{(selected ?? hovered)?.x}, {(selected ?? hovered)?.y}</strong></div><div><span>Availability</span><strong>{selected ? statusLabel : "Tap for details"}</strong></div><div><span>{pixelRecord?.status === "listed" ? "Asking price" : "Purchase price"}</span><strong className="financial-data">{pixelRecord?.asking_price_cents != null ? new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(pixelRecord.asking_price_cents / 100) : pixelRecord?.primary_price_cents != null ? new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(pixelRecord.primary_price_cents / 100) : "Not listed"}</strong></div><div><span>Owner</span><strong>{pixelRecord?.owner_username ? `@${pixelRecord.owner_username}` : selected && pixelRecord?.status === "available" ? "Unowned" : selected && !pixelRecord && isSupabaseConfigured() ? "Unavailable" : "—"}</strong></div><div><span>Color</span><strong className="color-readout"><i style={{ backgroundColor: pixelRecord?.color ?? tooltipPixel?.color ?? DEFAULT_COLOR }} />{pixelRecord?.color ?? tooltipPixel?.color ?? DEFAULT_COLOR}</strong></div><div><span>Recorded ownership changes</span><strong>{pixelRecord?.ownership_changes ?? "—"}</strong></div></div>
           {selectionCount > 1 && <div className="selection-count-card"><strong>{selectionCount} pixels selected</strong><button onClick={() => { setSelectedIds([]); setSelected(null); }}>Clear selection</button></div>}
-          {canEditColor && <div className="pixel-color-edit"><label htmlFor="pixel-color">Saved pixel color</label><div><input id="pixel-color" type="color" value={colorDraft} onChange={(event) => setColorDraft(event.target.value)} /><span>{colorDraft.toUpperCase()}</span></div><button className="table-action" disabled={colorBusy} onClick={saveColor}>{colorBusy ? "Saving…" : `Save for ${selectionCount} pixel${selectionCount === 1 ? "" : "s"}`}</button></div>}
+          {pixelRecord && canEditColor && <PixelColorEditor key={`${selectedIds[0]}-${selectionCount}-${pixelRecord.color}`} color={pixelRecord.color} count={selectionCount} busy={colorBusy} onApply={saveColor} />}
           {selected && pixelRecord?.status === "owned" && !pixelRecord.is_mine ? <button className="purchase-button" disabled>Owned pixel <span>Not currently listed</span></button> : <Link className="purchase-button" href={`/marketplace?pixel=${pixelId}`}>{pixelRecord?.status === "listed" ? "Open listing" : pixelRecord?.is_mine ? "Manage your pixel" : "Open marketplace"}<span>Demo credits only</span></Link>}
           {pixelRecord?.status === "owned" && pixelRecord.is_mine && <Link className="map-action-link" href={`/marketplace?pixel=${pixelId}`}>List this pixel for sale →</Link>}
         </> : <div className="select-prompt"><span className="select-target">＋</span><h2>Select a pixel</h2><p>Choose a coordinate to inspect its status, owner, color, and marketplace activity.</p></div>}
@@ -316,4 +315,24 @@ export default function PixelMap() {
     </section>
     <div className="map-disclaimer">Each pixel ID is permanent and follows its 1000 × 1000 coordinate. Purchase and listing actions use demo credits only.</div>
   </div>;
+}
+
+function PixelColorEditor({ color, count, busy, onApply }: { color: string; count: number; busy: boolean; onApply: (color: string) => void }) {
+  const [draft, setDraft] = useState(color.toUpperCase());
+  const [hexInput, setHexInput] = useState(color.toUpperCase());
+  useEffect(() => setHexInput(draft), [draft]);
+  const rgb = [1, 3, 5].map((index) => Number.parseInt(draft.slice(index, index + 2), 16));
+  function updateRgb(channel: number, value: string) {
+    const next = [...rgb]; next[channel] = Math.max(0, Math.min(255, Number(value) || 0));
+    setDraft(`#${next.map((part) => part.toString(16).padStart(2, "0")).join("")}`.toUpperCase());
+  }
+  return <section className="pixel-color-editor" aria-label="Pixel color editor">
+    <div className="color-editor-heading"><strong>Edit Color</strong><span>{count > 1 ? `${count} selected · one color for all` : "Changes are public"}</span></div>
+    <div className="color-preview" style={{ backgroundColor: draft }}><span>PREVIEW</span><strong>{draft}</strong></div>
+    <label className="color-picker-row">Color picker<input type="color" aria-label="Choose a pixel color" value={draft} onChange={(event) => setDraft(event.target.value.toUpperCase())} /></label>
+    <label className="color-hex-field">HEX<input aria-label="HEX color" value={hexInput} maxLength={7} onChange={(event) => { const value = event.target.value.toUpperCase(); if (/^#?[0-9A-F]{0,6}$/.test(value)) { setHexInput(value.startsWith("#") ? value : `#${value}`); if (/^#?[0-9A-F]{6}$/.test(value)) setDraft(value.startsWith("#") ? value : `#${value}`); } }} /></label>
+    <fieldset className="rgb-inputs"><legend>RGB</legend>{rgb.map((value, index) => <label key={index}><span>{["R", "G", "B"][index]}</span><input aria-label={`${["Red", "Green", "Blue"][index]} value`} type="number" inputMode="numeric" min="0" max="255" value={value} onChange={(event) => updateRgb(index, event.target.value)} /></label>)}</fieldset>
+    <div className="color-palette" aria-label="Color presets">{COLOR_PRESETS.map((preset) => <button type="button" key={preset} aria-label={`Choose ${preset}`} aria-pressed={draft === preset} style={{ backgroundColor: preset }} onClick={() => setDraft(preset)} />)}</div>
+    <div className="color-editor-actions"><button className="button" type="button" disabled={busy || !/^#[0-9A-F]{6}$/.test(draft)} onClick={() => onApply(draft)}>{busy ? "Saving…" : count > 1 ? `Apply Color to ${count} pixels` : "Apply Color"}</button><button type="button" className="color-cancel" disabled={busy} onClick={() => setDraft(color.toUpperCase())}>Cancel</button></div>
+  </section>;
 }
