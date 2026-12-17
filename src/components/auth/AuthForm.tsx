@@ -26,7 +26,7 @@ export default function AuthForm() {
     setMessage("");
     setError("");
     if (!configured) {
-      setError("Add your Supabase URL and publishable key to .env.local, then restart the dev server.");
+      setError("This website build is not connected to its account service. The site owner must set the Supabase URL and publishable key in GitHub Actions Variables, then redeploy.");
       return;
     }
     if (mode === "signup" && !/^[a-zA-Z0-9_]{3,24}$/.test(username)) {

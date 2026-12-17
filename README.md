@@ -1,6 +1,6 @@
 # The Global Pixel
 
-The Global Pixel is a digital ownership marketplace. The site is built as a static Next.js export for GitHub Pages at `https://santerirazin.github.io/theglobalpixel/`. The foundation migration creates all 1,000,000 coordinates in the initial open state; verified purchases update their ownership status.
+The Global Pixel is a speculative pixel investment and resale marketplace. It is not a platform for creating pictures; pixel trading currently uses demo credits only. The site is built as a static Next.js export for GitHub Pages at `https://santerirazin.github.io/theglobalpixel/`. The foundation migration creates all 1,000,000 coordinates in the initial open state; verified purchases update their ownership status.
 
 ## Run locally
 
@@ -38,7 +38,9 @@ GitHub Pages only serves static files; it cannot run Next.js middleware or API r
 5. Run `supabase/migrations/20261217010000_demo_marketplace.sql` to enable Phase 4 trading. It sets a demo price of $1 per open pixel, grants each account $100 in test credits once, and installs atomic purchase/list/cancel functions.
 6. Run `supabase/migrations/20261217020000_portfolio_map_settings.sql` for saved pixel colors, owner-only settings, privacy-safe market views, portfolio analytics, account deletion, and map queries. This migration must follow the first two migrations.
 7. Run `supabase/migrations/20261217030000_market_analytics.sql` for actual-sale aggregation used by historical analytics. This migration adds read-only functions and does not change or delete existing data.
-8. Add the public URL and publishable key as GitHub Actions variables as described above, then redeploy. After running the latest migrations, use **Actions → Deploy to GitHub Pages → Run workflow** to publish.
+8. Run `supabase/migrations/20261217040000_bulk_pixel_purchases.sql` to enable atomic purchases of multiple selected pixels.
+9. Run `supabase/migrations/20261217050000_pixel_bundles.sql` to enable adjacent rectangular bundle listings sold at one total price.
+10. Add the public URL and publishable key as GitHub Actions variables as described above, then redeploy. After running the latest migrations, use **Actions → Deploy to GitHub Pages → Run workflow** to publish.
 
 Demo values are configurable in the Supabase SQL Editor after migration: update the `primary_pixel_price_cents` and `initial_demo_credit_cents` rows in `public.settings`. No real money is accepted.
 
@@ -65,4 +67,4 @@ The migrations limit public data views to usernames, pixel details, asking price
 - `/about`, `/help`, a first-registration tutorial, and separate policy pages. The notification choice is stored as a preference; an email notification sender is not implemented.
 - PostgreSQL regression checks in `supabase/tests/marketplace_phase6.test.sql`; follow the manual concurrency and device checklist in `supabase/tests/PHASE6_QA.md`.
 
-The app's account, map-color, trading, and analytics features become active after you create a Supabase project, run all four migrations in order, and provide its public keys. The SQL regression suite and live database behavior require the Supabase CLI or a configured Supabase project. This setup has not been independently security reviewed.
+The app's account, map-color, trading, and analytics features become active after you create a Supabase project, run all six migrations in order, and provide its public keys. The SQL regression suite and live database behavior require the Supabase CLI or a configured Supabase project. This setup has not been independently security reviewed.

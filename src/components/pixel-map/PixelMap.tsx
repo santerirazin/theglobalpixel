@@ -45,6 +45,9 @@ export default function PixelMap() {
   const [mapError, setMapError] = useState("");
   const [colorBusy, setColorBusy] = useState(false);
   const [themeRevision, setThemeRevision] = useState(0);
+  const [purchaseRevision, setPurchaseRevision] = useState(0);
+  const [purchaseNotice, setPurchaseNotice] = useState("");
+  const [bulkBusy, setBulkBusy] = useState(false);
 
   const baseScale = Math.min(dimensions.width, dimensions.height) * 0.88 / WORLD;
   const scale = baseScale * camera.zoom;
@@ -194,7 +197,7 @@ export default function PixelMap() {
       void loadVisible().catch((error: unknown) => { if (!controller.signal.aborted) setMapError(error instanceof Error ? error.message : "Map data could not be loaded."); });
     }, 140);
     return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [camera, dimensions, origin, scale, mapFilter]);
+  }, [camera, dimensions, origin, scale, mapFilter, purchaseRevision]);
 
   const pointFromScreen = useCallback((p: Point) => ({ x: Math.floor((p.x - origin.x) / scale), y: Math.floor((p.y - origin.y) / scale) }), [origin, scale]);
   const localPoint = (event: ReactPointerEvent<HTMLCanvasElement>) => { const rect = event.currentTarget.getBoundingClientRect(); return { x: event.clientX - rect.left, y: event.clientY - rect.top }; };
@@ -266,7 +269,7 @@ export default function PixelMap() {
       .finally(() => { if (!controller.signal.aborted) setPixelLoading(false); });
     return () => controller.abort();
   // Keep the selected coordinate as the fetch key; color state is refreshed from the database.
-  }, [selected]);
+  }, [selected, purchaseRevision]);
 
   useEffect(() => {
     if (!hovered || !isSupabaseConfigured()) { setHoverRecord(null); return; }
@@ -315,6 +318,15 @@ export default function PixelMap() {
     setVisiblePixels((current) => { const updated = new Map(current); for (const id of selectedIds) { const item = updated.get(id); if (item) updated.set(id, { ...item, color: color.toUpperCase() }); } return updated; });
   }
 
+  async function buySelection() {
+    if (selectedIds.length < 2 || !isSupabaseConfigured()) return;
+    setBulkBusy(true); setPurchaseNotice(""); setMapError("");
+    const { data, error } = await createClient().rpc("purchase_pixels", { p_pixel_ids: selectedIds, p_idempotency_key: crypto.randomUUID() });
+    setBulkBusy(false);
+    if (error) { setMapError(error.message); return; }
+    setPurchaseNotice(`${data} pixels purchased with demo credits.`); setPurchaseRevision((revision) => revision + 1);
+  }
+
   const tooltipPixel = hovered ? visiblePixels.get(hovered.y * WORLD + hovered.x + 1) : null;
   const canEditColor = Boolean(selectedIds.length > 0 && pixelRecord?.is_mine);
   const statusLabel = selected && pixelLoading ? "Loading…" : selected && !pixelRecord ? isSupabaseConfigured() ? "Unavailable" : "Connect Supabase" : pixelRecord?.status === "owned" ? "Owned" : pixelRecord?.status === "listed" ? "Listed" : "Open";
@@ -332,9 +344,11 @@ export default function PixelMap() {
         </div>
         <div className="map-controls"><span className="map-hint">{selectionMode ? "Drag a rectangle to select · up to 100 pixels" : "Drag to move · Shift-click to add pixels · Pinch to zoom"}</span><span className="map-hint">Grid guides every {scale >= 0.3 ? "10" : "100"} pixels</span></div>
       </div>
-      <aside className="pixel-panel" aria-live="polite"><div className="panel-top"><span>PIXEL DETAILS</span>{selected && <><span className="available-dot" />{statusLabel.toUpperCase()}</>}</div>
+      <aside className="pixel-panel" aria-live="polite"><div className="panel-top"><span>PIXEL DETAILS</span>{selected && <><span className={`available-dot ${pixelRecord?.status === "owned" ? "owned" : ""}`} />{statusLabel.toUpperCase()}</>}</div>
           {pixelId ? <><div className="selected-id"><small>PIXEL ID {selected ? "· SELECTED" : "· HOVER"}</small><strong className="financial-data">#{String(pixelId).padStart(6, "0")}</strong></div><div className="detail-list"><div><span>Coordinates</span><strong className="financial-data">{(selected ?? hovered)?.x}, {(selected ?? hovered)?.y}</strong></div><div><span>Availability</span><strong>{selected ? statusLabel : "Tap for details"}</strong></div><div><span>{pixelRecord?.status === "listed" ? "Asking price" : "Purchase price"}</span><strong className="financial-data">{pixelRecord?.asking_price_cents != null ? new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(pixelRecord.asking_price_cents / 100) : pixelRecord?.primary_price_cents != null ? new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(pixelRecord.primary_price_cents / 100) : "Not listed"}</strong></div><div><span>Owner</span><strong>{pixelRecord?.owner_username ? pixelRecord.is_mine ? `You (@${pixelRecord.owner_username})` : `@${pixelRecord.owner_username}` : selected && pixelRecord?.status === "available" ? "Unowned" : selected && !pixelRecord && isSupabaseConfigured() ? "Unavailable" : "—"}</strong></div><div><span>Color</span><strong className="color-readout"><i style={{ backgroundColor: pixelRecord?.color ?? tooltipPixel?.color ?? DEFAULT_COLOR }} />{pixelRecord?.color ?? tooltipPixel?.color ?? DEFAULT_COLOR}</strong></div><div><span>Recorded ownership changes</span><strong>{pixelRecord?.ownership_changes ?? "—"}</strong></div></div>
-          {selectionCount > 1 && <div className="selection-count-card"><strong>{selectionCount} pixels selected</strong><button onClick={() => { setSelectedIds([]); setSelected(null); }}>Clear selection</button></div>}
+          {selectionCount > 1 && <div className="selection-count-card"><strong>{selectionCount} pixels selected</strong><div><Link href={`/marketplace?bundle=${encodeURIComponent(selectedIds.join(","))}`}>List as bundle →</Link><button onClick={() => { setSelectedIds([]); setSelected(null); }}>Clear</button></div></div>}
+          {purchaseNotice && <p className="market-notice success">{purchaseNotice}</p>}
+          {selectionCount > 1 && <button className="purchase-button" onClick={buySelection} disabled={bulkBusy || !isSupabaseConfigured()}>{bulkBusy ? "Purchasing selection…" : `Buy ${selectionCount} selected pixels`}<span>One atomic purchase · demo credits</span></button>}
           {pixelRecord && canEditColor && <PixelColorEditor key={`${selectedIds[0]}-${selectionCount}-${pixelRecord.color}`} color={pixelRecord.color} count={selectionCount} busy={colorBusy} onApply={saveColor} />}
           {selected && pixelRecord?.status === "owned" && !pixelRecord.is_mine ? <button className="purchase-button" disabled>Owned pixel <span>Not currently listed</span></button> : <Link className="purchase-button" href={`/marketplace?pixel=${pixelId}`}>{pixelRecord?.status === "listed" ? "Open listing" : pixelRecord?.is_mine ? "Manage your pixel" : "Open marketplace"}<span>Demo credits only</span></Link>}
           {pixelRecord?.status === "owned" && pixelRecord.is_mine && <Link className="map-action-link" href={`/marketplace?pixel=${pixelId}`}>List this pixel for sale →</Link>}

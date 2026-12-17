@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Activity, Bell, CircleHelp, Compass, Home, Info, LayoutGrid, Search, Settings2, ShoppingCart, Sun, Moon, Monitor } from "lucide-react";
+import { Activity, Bell, ChartNoAxesCombined, CircleHelp, Compass, Home, Info, LayoutGrid, Search, Settings2, ShoppingCart, Sun, Moon, Monitor } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import AccountNav from "@/components/navigation/AccountNav";
 import { useTheme, type ThemePreference } from "@/components/theme/ThemeProvider";
@@ -13,7 +13,7 @@ const primary = [
   { href: "/markets", label: "Markets", icon: Activity },
   { href: "/marketplace", label: "Marketplace", icon: ShoppingCart },
   { href: "/portfolio", label: "Portfolio", icon: LayoutGrid },
-  { href: "/analytics", label: "Analytics", icon: Activity },
+  { href: "/analytics", label: "Analytics", icon: ChartNoAxesCombined },
 ];
 const secondary = [
   { href: "/about", label: "About", icon: Info },

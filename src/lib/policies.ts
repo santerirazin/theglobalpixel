@@ -1,8 +1,8 @@
 export const policies = {
   "terms-of-service": { title: "Terms of Service", summary: "How the demo platform may be used.", sections: [
-    ["Platform status", "The Global Pixel is an experimental digital marketplace. Current trades use test credits only. Real-money deposits, withdrawals, and payment processing are not provided."],
+    ["Platform status", "The Global Pixel is a pixel investment and resale marketplace: users acquire digital pixels in the hope that they may later resell them at a higher price. It is experimental; current trades use test credits only, with no real-money deposits, withdrawals, or payment processing."],
     ["Accounts and conduct", "Keep account credentials private and provide a username that does not impersonate another person. Use only the actions available to your signed-in account. Do not attempt to bypass access controls or disrupt the service."],
-    ["Digital items", "Pixels are digital coordinates recorded in the platform database. They do not represent physical property, land, company shares, or guaranteed financial value."],
+    ["Digital items", "Pixels are digital assets recorded in the platform database for potential resale. The product is about acquiring and trading pixels as speculative digital items, not making pictures. Pixels are not physical property, land, company shares, or guaranteed financial value."],
     ["Availability", "The service and data may change as the product is developed. No service uptime or future feature is promised by this product information page."],
   ] },
   "privacy-policy": { title: "Privacy Policy", summary: "A plain-language description of data used by the current prototype.", sections: [
@@ -18,12 +18,12 @@ export const policies = {
   ] },
   "marketplace-rules": { title: "Marketplace Rules", summary: "Rules for listings and demo-credit trades.", sections: [
     ["Demo credits only", "The marketplace currently processes test credits. Credits have no cash value and cannot be deposited, withdrawn, or exchanged for money."],
-    ["Listings", "Only the current owner can list a pixel. An active listing displays a seller's asking price. A seller can cancel an active listing until another user completes a purchase."],
+    ["Listings", "Only the current owner can list a pixel. Pixels may be offered individually or as an adjacent rectangular bundle at one total asking price. An active offer is speculative and may never sell; the site is for pixel investment and resale, not image creation. A seller can cancel an active offer until purchase."],
     ["Purchases", "The database checks ownership, listing status, and demo balance when it processes a trade. A completed sale updates ownership and transaction history together."],
     ["No fabricated activity", "Market statistics are derived from recorded database trades. Asking prices are not described as completed sales."],
   ] },
   "pixel-ownership-rules": { title: "Pixel Ownership Rules", summary: "What the platform records when a pixel changes hands.", sections: [
-    ["Unique coordinate", "Each pixel ID is permanently tied to one coordinate in the 1000 by 1000 map."],
+    ["Unique coordinate", "Each pixel ID is permanently tied to one coordinate in the 1000 by 1000 map. The map locates investment items; arranging pixels to create pictures is not the platform purpose."],
     ["Recorded account", "The database identifies the current account associated with a pixel. Ownership records describe a digital item within this service and do not establish ownership of physical property or intellectual property outside the platform."],
     ["Color", "A current owner may save a custom color for a pixel. The saved color is public and shared across visitors. Color changes do not alter the pixel's ID or coordinates."],
     ["Transfers", "A completed marketplace purchase changes the recorded owner and adds an entry to the ownership history."],
@@ -40,7 +40,7 @@ export const policies = {
   ] },
   "risk-disclosure": { title: "Risk Disclosure", summary: "Important limits of digital pixel ownership and demo markets.", sections: [
     ["No investment promise", "A pixel is a digital coordinate in this platform. It is not a security, share, land title, or claim on physical property. No profit, appreciation, liquidity, or resale is promised."],
-    ["Asking prices and sales", "An asking price is set by a seller and may never result in a sale. A past completed demo sale does not predict future prices or establish a realizable value for other pixels."],
+    ["Asking prices and sales", "A pixel may be acquired in expectation of future resale, but an asking price may never result in a sale. A past completed demo sale does not predict future prices or establish realizable value. No buyer, appreciation, or profit is guaranteed."],
     ["Experimental service", "The product is under development. The interface and data may change. Do not rely on demo credits or pixel records as having real-world monetary value."],
   ] },
 } as const;

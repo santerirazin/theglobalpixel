@@ -14,6 +14,11 @@ export type Database = {
       create_pixel_listing: { Args: { p_pixel_id: number; p_price_cents: number }; Returns: string };
       cancel_pixel_listing: { Args: { p_listing_id: string }; Returns: undefined };
       purchase_pixel: { Args: { p_pixel_id: number; p_idempotency_key: string }; Returns: Database["public"]["Tables"]["trades"]["Row"] };
+      purchase_pixels: { Args: { p_pixel_ids: number[]; p_idempotency_key: string }; Returns: number };
+      create_pixel_bundle_listing: { Args: { p_pixel_ids: number[]; p_price_cents: number }; Returns: string };
+      cancel_pixel_bundle_listing: { Args: { p_bundle_id: string }; Returns: undefined };
+      purchase_pixel_bundle: { Args: { p_bundle_id: string; p_idempotency_key: string }; Returns: number };
+      get_active_pixel_bundles: { Args: Record<PropertyKey, never>; Returns: { id: string; is_mine: boolean; username: string; pixel_ids: number[]; price_cents: number; created_at: string }[] };
       set_pixel_colors: { Args: { p_pixel_ids: number[]; p_color: string }; Returns: number };
       market_summary: { Args: Record<PropertyKey, never>; Returns: { completed_trades: number; total_volume_cents: number; average_sale_cents: number | null; latest_sale_cents: number | null; active_listings: number; lowest_asking_cents: number | null }[] };
       get_market_analytics: { Args: { p_since: string | null; p_bucket: string }; Returns: { period: string; average_price_cents: number; trade_count: number; volume_cents: number }[] };
