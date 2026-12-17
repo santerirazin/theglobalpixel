@@ -33,6 +33,7 @@ export default function PixelMap() {
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [hovered, setHovered] = useState<Point | null>(null);
   const [hoverScreen, setHoverScreen] = useState<Point | null>(null);
+  const [hoverRecord, setHoverRecord] = useState<PixelRecord | null>(null);
   const [pixelRecord, setPixelRecord] = useState<PixelRecord | null>(null);
   const [pixelLoading, setPixelLoading] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
@@ -47,7 +48,10 @@ export default function PixelMap() {
 
   const baseScale = Math.min(dimensions.width, dimensions.height) * 0.88 / WORLD;
   const scale = baseScale * camera.zoom;
-  const origin = useMemo(() => ({ x: dimensions.width / 2 + camera.panX, y: dimensions.height / 2 + camera.panY }), [camera.panX, camera.panY, dimensions]);
+  const origin = useMemo(() => ({
+    x: (dimensions.width - WORLD * baseScale * camera.zoom) / 2 + camera.panX,
+    y: (dimensions.height - WORLD * baseScale * camera.zoom) / 2 + camera.panY,
+  }), [baseScale, camera.panX, camera.panY, camera.zoom, dimensions]);
   const pixelId = selected ? selected.y * WORLD + selected.x + 1 : hovered ? hovered.y * WORLD + hovered.x + 1 : null;
   const selectionCount = selectedIds.length;
 
@@ -68,7 +72,8 @@ export default function PixelMap() {
     const point = { x: (id - 1) % WORLD, y: Math.floor((id - 1) / WORLD) };
     setSearchValue(String(id)); setSelected(point); setSelectedIds([id]);
     const targetZoom = 18;
-    setCamera({ zoom: targetZoom, panX: -((point.x + 0.5) * baseScale * targetZoom), panY: -((point.y + 0.5) * baseScale * targetZoom) });
+    const targetScale = baseScale * targetZoom;
+    setCamera({ zoom: targetZoom, panX: (WORLD / 2 - point.x - 0.5) * targetScale, panY: (WORLD / 2 - point.y - 0.5) * targetScale });
   }, [baseScale, dimensions]);
 
   useEffect(() => {
@@ -89,7 +94,9 @@ export default function PixelMap() {
     ctx.fillStyle = document.documentElement.dataset.theme === "light" ? "#f6f8fb" : "#111924";
     ctx.fillRect(originX, originY, WORLD * scale, WORLD * scale);
 
-    if (scale >= 1.5) {
+    // At overview zoom one database pixel is sub-pixel sized. Draw a small
+    // visible marker there so owned colors do not disappear until zoomed in.
+    if (scale >= 0.25) {
       for (const pixel of visiblePixels.values()) {
         const x = originX + pixel.x * scale; const y = originY + pixel.y * scale;
         if (x + scale < 0 || y + scale < 0 || x > dimensions.width || y > dimensions.height) continue;
@@ -148,9 +155,9 @@ export default function PixelMap() {
       if (!dimensions.width || !dimensions.height || nextZoom === current.zoom) return current;
       const point = anchor ?? { x: dimensions.width / 2, y: dimensions.height / 2 };
       const currentScale = baseScale * current.zoom; const nextScale = baseScale * nextZoom;
-      const originX = dimensions.width / 2 + current.panX; const originY = dimensions.height / 2 + current.panY;
+      const originX = (dimensions.width - WORLD * currentScale) / 2 + current.panX; const originY = (dimensions.height - WORLD * currentScale) / 2 + current.panY;
       const worldX = (point.x - originX) / currentScale; const worldY = (point.y - originY) / currentScale;
-      return { zoom: nextZoom, panX: point.x - dimensions.width / 2 - worldX * nextScale, panY: point.y - dimensions.height / 2 - worldY * nextScale };
+      return { zoom: nextZoom, panX: point.x - (dimensions.width - WORLD * nextScale) / 2 - worldX * nextScale, panY: point.y - (dimensions.height - WORLD * nextScale) / 2 - worldY * nextScale };
     });
   }, [baseScale, dimensions]);
 
@@ -205,7 +212,7 @@ export default function PixelMap() {
     if (Math.hypot(p.x - start.x, p.y - start.y) > 4) start.moved = true;
     if (selectionMode && start.moved) { const end = pointFromScreen(p); setSelectionRect({ start: start.world, end: end }); }
     else if (!selectionMode && start.moved) setCamera((current) => ({ ...current, panX: start.panX + p.x - start.x, panY: start.panY + p.y - start.y }));
-    if (event.pointerType === "mouse") { setHovered(pointFromScreen(p)); setHoverScreen(p); }
+    if (event.pointerType === "mouse") { const point = pointFromScreen(p); setHovered(validPoint(point) ? point : null); setHoverScreen(p); }
   }
 
   function onPointerUp(event: ReactPointerEvent<HTMLCanvasElement>) {
@@ -252,9 +259,22 @@ export default function PixelMap() {
   // Keep the selected coordinate as the fetch key; color state is refreshed from the database.
   }, [selected]);
 
+  useEffect(() => {
+    if (!hovered || !isSupabaseConfigured()) { setHoverRecord(null); return; }
+    setHoverRecord(null);
+    let active = true;
+    const id = hovered.y * WORLD + hovered.x + 1;
+    const timer = window.setTimeout(async () => {
+      const { data } = await createClient().rpc("get_pixel_detail", { p_pixel_id: id });
+      if (active) setHoverRecord((data?.[0] as PixelRecord | undefined) ?? null);
+    }, 120);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [hovered]);
+
   function centerOn(point: Point, nextZoom = Math.max(camera.zoom, 18)) {
     if (!validPoint(point)) return;
-    const target = { zoom: Math.min(42, nextZoom), panX: -((point.x + 0.5) * baseScale * Math.min(42, nextZoom)), panY: -((point.y + 0.5) * baseScale * Math.min(42, nextZoom)) };
+    const targetScale = baseScale * Math.min(42, nextZoom);
+    const target = { zoom: Math.min(42, nextZoom), panX: (WORLD / 2 - point.x - 0.5) * targetScale, panY: (WORLD / 2 - point.y - 0.5) * targetScale };
     const from = camera; const startAt = performance.now();
     if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
     const animate = (now: number) => {
@@ -297,14 +317,14 @@ export default function PixelMap() {
     <section className="explore-layout" aria-label="Interactive pixel map">
       <div className="map-frame"><div className="canvas-label"><ScanSearch size={15} /> PIXEL UNIVERSE <span>1000 × 1000</span><select aria-label="Map visualization filter" value={mapFilter} onChange={(event) => setMapFilter(event.target.value as MapFilter)}>{FILTERS.map((filter) => <option value={filter.value} key={filter.value}>{filter.label}</option>)}</select></div>
         <div className="canvas-wrap"><canvas ref={canvasRef} aria-label="Interactive map. Drag to pan, pinch or scroll to zoom, and select coordinates. Shift-click or enable area selection to select multiple pixels." className={isDragging ? "dragging" : ""} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp} onPointerLeave={() => { if (!pointerRef.current) { setHovered(null); setHoverScreen(null); } }} onWheel={onWheel} />
-          {hovered && hoverScreen && <div className="map-tooltip" style={{ left: Math.min(hoverScreen.x + 14, dimensions.width - 190), top: Math.max(hoverScreen.y - 78, 8) }}><strong>#{String(hovered.y * WORLD + hovered.x + 1).padStart(6, "0")}</strong><span>{hovered.x}, {hovered.y} · {tooltipPixel?.status ?? "Open"}</span><span className="tooltip-color"><i style={{ backgroundColor: tooltipPixel?.color ?? DEFAULT_COLOR }} />{tooltipPixel?.color ?? DEFAULT_COLOR}</span>{tooltipPixel?.asking_price_cents != null && <span>Asking {new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(tooltipPixel.asking_price_cents / 100)}</span>}</div>}
+          {hovered && hoverScreen && <div className="map-tooltip" style={{ left: Math.min(hoverScreen.x + 14, dimensions.width - 235), top: Math.max(hoverScreen.y - 112, 8) }}><strong>Pixel #{String(hovered.y * WORLD + hovered.x + 1).padStart(6, "0")}</strong><span>Coordinates {hovered.x}, {hovered.y}</span><span>Status · {hoverRecord?.status ?? tooltipPixel?.status ?? (isSupabaseConfigured() ? "Loading…" : "Available")}</span><span className="tooltip-color"><i style={{ backgroundColor: hoverRecord?.color ?? tooltipPixel?.color ?? DEFAULT_COLOR }} />Color · {hoverRecord?.color ?? tooltipPixel?.color ?? DEFAULT_COLOR}</span><span>Owner · {hoverRecord ? hoverRecord.is_mine ? `You (@${hoverRecord.owner_username})` : hoverRecord.owner_username ? `@${hoverRecord.owner_username}` : "Unowned" : isSupabaseConfigured() ? "Loading…" : "Unavailable"}</span>{(hoverRecord?.asking_price_cents ?? tooltipPixel?.asking_price_cents) != null && <span>Asking · {new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format((hoverRecord?.asking_price_cents ?? tooltipPixel?.asking_price_cents ?? 0) / 100)}</span>}</div>}
           <div className="map-floating-toolbar" aria-label="Map tools"><button aria-label="Zoom in" onClick={() => zoomAt(1.4)}><Plus size={16} /></button><span>{Math.round(camera.zoom * 100)}%</span><button aria-label="Zoom out" onClick={() => zoomAt(1 / 1.4)}><Minus size={16} /></button><button aria-label="Center map" onClick={() => centerOn(selected ?? { x: 499, y: 499 }, Math.max(camera.zoom, 12))}><LocateFixed size={15} /></button><button aria-label="Reset map view" onClick={() => { setCamera({ zoom: 1, panX: 0, panY: 0 }); setSelectionRect(null); }}><RotateCcw size={14} /></button><button className={selectionMode ? "active" : ""} aria-label={selectionMode ? "Disable area selection" : "Enable area selection"} onClick={() => setSelectionMode((enabled) => !enabled)}><SquareDashedMousePointer size={15} /></button></div>
           <div className="map-map-label"><Crosshair size={12} />{selected ? `${selected.x}, ${selected.y}` : "1000 × 1000"} <span>· {selectionCount} selected</span></div>
         </div>
         <div className="map-controls"><span className="map-hint">{selectionMode ? "Drag a rectangle to select · up to 100 pixels" : "Drag to move · Shift-click to add pixels · Pinch to zoom"}</span><span className="map-hint">Grid guides every {scale >= 0.3 ? "10" : "100"} pixels</span></div>
       </div>
       <aside className="pixel-panel" aria-live="polite"><div className="panel-top"><span>PIXEL DETAILS</span>{selected && <><span className="available-dot" />{statusLabel.toUpperCase()}</>}</div>
-          {pixelId ? <><div className="selected-id"><small>PIXEL ID {selected ? "· SELECTED" : "· HOVER"}</small><strong className="financial-data">#{String(pixelId).padStart(6, "0")}</strong></div><div className="detail-list"><div><span>Coordinates</span><strong className="financial-data">{(selected ?? hovered)?.x}, {(selected ?? hovered)?.y}</strong></div><div><span>Availability</span><strong>{selected ? statusLabel : "Tap for details"}</strong></div><div><span>{pixelRecord?.status === "listed" ? "Asking price" : "Purchase price"}</span><strong className="financial-data">{pixelRecord?.asking_price_cents != null ? new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(pixelRecord.asking_price_cents / 100) : pixelRecord?.primary_price_cents != null ? new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(pixelRecord.primary_price_cents / 100) : "Not listed"}</strong></div><div><span>Owner</span><strong>{pixelRecord?.owner_username ? `@${pixelRecord.owner_username}` : selected && pixelRecord?.status === "available" ? "Unowned" : selected && !pixelRecord && isSupabaseConfigured() ? "Unavailable" : "—"}</strong></div><div><span>Color</span><strong className="color-readout"><i style={{ backgroundColor: pixelRecord?.color ?? tooltipPixel?.color ?? DEFAULT_COLOR }} />{pixelRecord?.color ?? tooltipPixel?.color ?? DEFAULT_COLOR}</strong></div><div><span>Recorded ownership changes</span><strong>{pixelRecord?.ownership_changes ?? "—"}</strong></div></div>
+          {pixelId ? <><div className="selected-id"><small>PIXEL ID {selected ? "· SELECTED" : "· HOVER"}</small><strong className="financial-data">#{String(pixelId).padStart(6, "0")}</strong></div><div className="detail-list"><div><span>Coordinates</span><strong className="financial-data">{(selected ?? hovered)?.x}, {(selected ?? hovered)?.y}</strong></div><div><span>Availability</span><strong>{selected ? statusLabel : "Tap for details"}</strong></div><div><span>{pixelRecord?.status === "listed" ? "Asking price" : "Purchase price"}</span><strong className="financial-data">{pixelRecord?.asking_price_cents != null ? new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(pixelRecord.asking_price_cents / 100) : pixelRecord?.primary_price_cents != null ? new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(pixelRecord.primary_price_cents / 100) : "Not listed"}</strong></div><div><span>Owner</span><strong>{pixelRecord?.owner_username ? pixelRecord.is_mine ? `You (@${pixelRecord.owner_username})` : `@${pixelRecord.owner_username}` : selected && pixelRecord?.status === "available" ? "Unowned" : selected && !pixelRecord && isSupabaseConfigured() ? "Unavailable" : "—"}</strong></div><div><span>Color</span><strong className="color-readout"><i style={{ backgroundColor: pixelRecord?.color ?? tooltipPixel?.color ?? DEFAULT_COLOR }} />{pixelRecord?.color ?? tooltipPixel?.color ?? DEFAULT_COLOR}</strong></div><div><span>Recorded ownership changes</span><strong>{pixelRecord?.ownership_changes ?? "—"}</strong></div></div>
           {selectionCount > 1 && <div className="selection-count-card"><strong>{selectionCount} pixels selected</strong><button onClick={() => { setSelectedIds([]); setSelected(null); }}>Clear selection</button></div>}
           {pixelRecord && canEditColor && <PixelColorEditor key={`${selectedIds[0]}-${selectionCount}-${pixelRecord.color}`} color={pixelRecord.color} count={selectionCount} busy={colorBusy} onApply={saveColor} />}
           {selected && pixelRecord?.status === "owned" && !pixelRecord.is_mine ? <button className="purchase-button" disabled>Owned pixel <span>Not currently listed</span></button> : <Link className="purchase-button" href={`/marketplace?pixel=${pixelId}`}>{pixelRecord?.status === "listed" ? "Open listing" : pixelRecord?.is_mine ? "Manage your pixel" : "Open marketplace"}<span>Demo credits only</span></Link>}
