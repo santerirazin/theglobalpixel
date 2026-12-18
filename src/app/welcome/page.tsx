@@ -1,5 +1,5 @@
-import WelcomeExperience from "@/components/welcome/WelcomeExperience";
+import ProductHomepage from "@/components/product-home/ProductHomepage";
 
 export default function WelcomePage() {
-  return <WelcomeExperience />;
+  return <ProductHomepage />;
 }
