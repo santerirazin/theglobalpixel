@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { MarketChart } from "@/components/charts/TgpChart";
 import { Crosshair, LocateFixed, Minus, Plus, RotateCcw, ScanSearch, Search, SquareDashedMousePointer } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
@@ -442,6 +443,7 @@ export default function PixelMap() {
         <div className="panel-foot">Only public profile information appears here. Pixel ownership and color are shared database records.</div>
       </aside>
     </section>
+    {selected && pixelId && <PixelHistory key={pixelId} pixel={pixelId}/>}
     <div className="map-disclaimer">Each pixel ID is permanent and follows its 1000 × 1000 coordinate. Purchase and listing actions use demo credits only.</div>
   </div>;
 }
@@ -464,4 +466,11 @@ function PixelColorEditor({ color, count, busy, onApply }: { color: string; coun
     <div className="color-palette" aria-label="Color presets">{COLOR_PRESETS.map((preset) => <button type="button" key={preset} aria-label={`Choose ${preset}`} aria-pressed={draft === preset} style={{ backgroundColor: preset }} onClick={() => setDraft(preset)} />)}</div>
     <div className="color-editor-actions"><button className="button" type="button" aria-busy={busy} disabled={busy || !/^#[0-9A-F]{6}$/.test(draft)} onClick={() => onApply(draft)}>{busy ? "Saving…" : count > 1 ? `Apply Color to ${count} pixels` : "Apply Color"}</button><button type="button" className="color-cancel" disabled={busy} onClick={() => setDraft(color.toUpperCase())}>Cancel</button></div>
   </section>;
+}
+
+function PixelHistory({pixel}:{pixel:number}) {
+  const [open,setOpen]=useState(false);
+  return <details onToggle={e=>setOpen(e.currentTarget.open)}><summary className="map-action-link">Pixel #{String(pixel).padStart(6,"0")} · Sale history</summary>
+    {open && <MarketChart pixel={pixel} title={"Pixel #"+String(pixel).padStart(6,"0")} subtitle="Completed sales for this coordinate."/>}
+  </details>;
 }
