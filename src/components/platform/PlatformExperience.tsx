@@ -6,10 +6,10 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import FinancialNavigation from "@/components/navigation/FinancialNavigation";
-import ProductHomepage from "@/components/product-home/ProductHomepage";
+import WelcomeExperience from "@/components/home/WelcomeExperience";
+import BrandMark from "@/components/ui/BrandMark";
 
 const accountPages = ["/account-access", "/signin", "/reset-password", "/auth/callback"];
-const publicRoutes = ["/", "/trade", "/explore", "/marketplace", "/statistics", "/analytics", "/activity", "/about", "/help", "/policies", "/contact"];
 
 export default function PlatformExperience({ children }: { children: ReactNode }) {
   const pathname = (usePathname() ?? "/").replace(/\/$/, "") || "/";
@@ -24,10 +24,17 @@ export default function PlatformExperience({ children }: { children: ReactNode }
     void db.auth.getSession().then(({ data }) => { if (active) setSignedIn(Boolean(data.session)); }).catch(() => {});
     return () => { active = false; subscription.unsubscribe(); };
   }, []);
-  if (accountPages.includes(pathname)) return <><FinancialNavigation signedIn={signedIn}/><div className="public-content finance-shell">{children}</div></>;
-  if (pathname === "/welcome") return <><FinancialNavigation signedIn={signedIn}/><ProductHomepage/></>;
-  if (signedIn) return <><FinancialNavigation signedIn/><div key={pathname} className="finance-shell page-enter">{children}</div></>;
-  if (["/portfolio","/collection","/profile","/settings"].includes(pathname)) return <><FinancialNavigation signedIn={false}/><main className="finance-container finance-page"><div className="terminal-empty"><strong>Sign in to view your account</strong><span>Your portfolio and settings are available after signing in.</span><Link className="finance-primary" href="/account-access">Sign in</Link></div></main></>;
-  const isPublic = publicRoutes.includes(pathname) || pathname.startsWith("/policies/");
-  return <><FinancialNavigation signedIn={false}/>{isPublic ? <div key={pathname} className="finance-shell page-enter">{children}</div> : <ProductHomepage/>}</>;
+  if (accountPages.includes(pathname)) return <div className="entry-shell">
+    <div className="entry-brand"><Link href="/"><BrandMark className="brand-mark"/> THE GLOBAL PIXEL</Link></div>
+    <div className="public-content finance-shell">{children}</div>
+  </div>;
+  if (pathname === "/welcome") return <WelcomeExperience/>;
+  if (!signedIn) {
+    if (pathname === "/policies" || pathname.startsWith("/policies/")) return <div className="entry-shell">
+      <div className="entry-brand"><Link href="/"><BrandMark className="brand-mark"/> THE GLOBAL PIXEL</Link></div>
+      <div className="finance-shell">{children}</div>
+    </div>;
+    return <WelcomeExperience/>;
+  }
+  return <><FinancialNavigation signedIn/><div key={pathname} className="finance-shell page-enter">{children}</div></>;
 }

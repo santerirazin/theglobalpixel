@@ -7,8 +7,8 @@
 }
 html,body { background:var(--fin-bg); color:var(--fin-text); }
 body { margin:0; font-family:Inter,Arial,sans-serif; font-size:16px; }
-h1,h2,h3,.finance-brand strong { font-family:"Space Grotesk",Inter,Arial,sans-serif; font-weight:600; letter-spacing:-.035em; }
-.financial-data,.finance-metrics strong,.terminal-ohlc,.terminal-floating,.finance-table td:nth-child(2) { font-family:"IBM Plex Mono",Consolas,monospace; font-variant-numeric:tabular-nums; }
+h1,h2,h3,.finance-brand strong { font-family:Inter,Arial,sans-serif; font-weight:600; letter-spacing:-.035em; }
+.financial-data,.finance-metrics strong,.terminal-ohlc,.terminal-floating,.finance-table td:nth-child(2) { font-family:Inter,Arial,sans-serif; font-variant-numeric:tabular-nums; }
 .finance-nav { position:sticky; top:0; z-index:50; background:var(--fin-bg); border-bottom:1px solid var(--fin-border); }
 .finance-nav-inner { max-width:1600px; margin:auto; min-height:68px; padding:0 clamp(16px,3vw,48px); display:flex; align-items:center; gap:clamp(16px,2.4vw,36px); }
 .finance-brand { display:flex; align-items:center; gap:10px; white-space:nowrap; color:var(--fin-text); text-decoration:none; font-size:15px; }
@@ -93,7 +93,7 @@ h1,h2,h3,.finance-brand strong { font-family:"Space Grotesk",Inter,Arial,sans-se
 .finance-shell :is(.market-filters input,.market-filters select,.settings-form input,.auth-form input,.map-search input,.listing-form input,.buy-row input) { background:var(--fin-bg); color:var(--fin-text); border-color:var(--fin-border); }
 .finance-shell :is(.listing-ad-card,.listing-ad-preview,.listing-row,.trade-row,.portfolio-listing) { border-color:var(--fin-border); }
 .finance-shell .listing-ad-preview { background:var(--fin-raised); padding:12px; display:grid; gap:6px; }
-.finance-shell .listing-ad-preview strong { font-family:"IBM Plex Mono",Consolas,monospace; }
+.finance-shell .listing-ad-preview strong { font-family:Inter,Arial,sans-serif; }
 .finance-shell .market-chart .terminal-empty { min-height:120px; }
 .finance-shell .market-chart-compact { margin:12px 0; }
 .finance-shell .market-filters { grid-template-columns:repeat(4,minmax(0,1fr)); }

@@ -1,7 +1,7 @@
 :root {
-  --font-heading:"IBM Plex Sans",Inter,Arial,sans-serif;
+  --font-heading:Inter,Arial,sans-serif;
   --font-body:Inter,Arial,sans-serif;
-  --font-data:"IBM Plex Mono",Consolas,monospace;
+  --font-data:Inter,Arial,sans-serif;
   --fin-bg:#101319;
   --fin-surface:#181e28;
   --fin-raised:#202834;

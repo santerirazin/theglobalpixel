@@ -2,19 +2,22 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { ChevronDown } from "lucide-react";
 import AccountNav from "@/components/navigation/AccountNav";
+import BrandMark from "@/components/ui/BrandMark";
 
-const links = [
-  ["/","Overview"], ["/marketplace","Markets"], ["/trade","Trade"],
-  ["/portfolio","Portfolio"], ["/analytics","Analytics"], ["/explore","Asset Explorer"],
-];
-export default function FinancialNavigation({ signedIn }: { signedIn: boolean }) {
-  const path=usePathname().replace(/\/$/,"") || "/";
+const primary=[["/","Overview"],["/explore","Map"],["/portfolio","Portfolio"]];
+const more=[["/marketplace","Marketplace"],["/trade","Trade"],["/analytics","Analytics"],["/activity","Activity"],["/about","About"],["/help","Help"],["/policies","Policies"]];
+export default function FinancialNavigation({ signedIn }: { signedIn:boolean }) {
+  const path=(usePathname()??"/").replace(/\/$/,"")||"/";
   return <header className="finance-nav"><div className="finance-nav-inner">
-    <Link href="/" className="finance-brand"><span className="finance-brand-mark" aria-hidden="true"><i/><i/><i/></span><strong>THE GLOBAL PIXEL</strong></Link>
+    <Link href="/" className="finance-brand"><BrandMark className="brand-mark"/><strong>THE GLOBAL PIXEL</strong></Link>
     <nav className="finance-nav-links" aria-label="Main navigation">
-      {links.map(([href,label]) => <Link key={label} href={href} aria-current={path===href?"page":undefined}>{label}</Link>)}
+      {primary.map(([href,label])=><Link key={href} href={href} aria-current={path===href?"page":undefined}>{label}</Link>)}
+      <details className="more-menu"><summary>More <ChevronDown size={14}/></summary><div>
+        {more.map(([href,label])=><Link key={href} href={href} aria-current={path===href?"page":undefined} onClick={e=>e.currentTarget.closest("details")?.removeAttribute("open")}>{label}</Link>)}
+      </div></details>
     </nav>
-    <div className="finance-nav-account">{signedIn ? <AccountNav/> : <><Link href="/account-access">Sign in</Link><Link className="finance-nav-cta" href="/account-access?mode=signup">Create account</Link></>}</div>
+    <div className="finance-nav-account">{signedIn?<AccountNav/>:<Link href="/account-access">Sign in</Link>}</div>
   </div></header>;
 }
