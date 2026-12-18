@@ -324,3 +324,17 @@ body:has(.welcome-page) .platform-content{margin:0;padding:0}
 html[data-theme="light"] .welcome-page{background:radial-gradient(ellipse at 75% 20%,#c7daee,transparent 50%),#f4f6f9}
 html[data-theme="light"] .welcome-screen,html[data-theme="light"] .welcome-phone,html[data-theme="light"] .welcome-features article{background:#e8eff8;border-color:#adbed1}
 html[data-theme="light"] .welcome-hero p,html[data-theme="light"] .welcome-features p{color:#40536a!important}
+
+.chart-trend{display:flex;align-items:center;gap:10px;margin:8px 0}
+.chart-trend small{color:var(--secondary);font-size:12px}
+.trend-badge{display:inline-flex;align-items:center;gap:4px;font-size:15px;font-weight:650;font-variant-numeric:tabular-nums}
+.trend-badge.positive{color:#22a875}.trend-badge.negative{color:#e15a62}.trend-badge.neutral{color:#8993a2}
+html[data-theme="light"] body .trend-badge.positive,html[data-theme="light"] body .trend-badge.positive *{color:#16835a!important}
+html[data-theme="light"] body .trend-badge.negative,html[data-theme="light"] body .trend-badge.negative *{color:#c63b45!important}
+html[data-theme="light"] body .trend-badge.neutral,html[data-theme="light"] body .trend-badge.neutral *{color:#687485!important}
+.sales-chart-panel{margin:18px 0}
+.sales-line-chart{position:relative;height:clamp(180px,26vw,300px);margin-top:16px;cursor:crosshair;touch-action:pan-y}
+.sales-line-chart svg{width:100%;height:100%;display:block}
+.chart-container .price-hover-label{top:0;right:0}
+.analytics-lower-grid:has(> :only-child){grid-template-columns:1fr}
+@media(max-width:650px){.sales-chart-panel .timeframe-tabs{width:100%}.chart-trend{flex-wrap:wrap}}

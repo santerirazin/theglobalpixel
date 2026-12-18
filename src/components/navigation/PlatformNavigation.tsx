@@ -11,8 +11,8 @@ const primary = [
   { href: "/", label: "Home", icon: Home },
   { href: "/explore", label: "Map", icon: Compass },
   { href: "/marketplace", label: "Marketplace", icon: ShoppingCart },
-  { href: "/portfolio", label: "Portfolio", icon: LayoutGrid },
-  { href: "/analytics", label: "Analytics", icon: ChartNoAxesCombined },
+  { href: "/collection", label: "Collection", icon: LayoutGrid },
+  { href: "/statistics", label: "Statistics", icon: ChartNoAxesCombined },
 ];
 const secondary = [
   { href: "/about", label: "About", icon: Info },
@@ -29,7 +29,7 @@ export default function PlatformNavigation() {
   const [themeOpen, setThemeOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const ThemeIcon = themeIcon[theme];
-  const authRoute = ["/welcome", "/signin", "/reset-password", "/auth/callback"].includes(pathname);
+  const authRoute = ["/welcome", "/signin", "/account-access", "/reset-password", "/auth/callback"].includes(pathname);
   if (authRoute) return null;
 
   function search(event: FormEvent<HTMLFormElement>) {
@@ -71,3 +71,5 @@ export default function PlatformNavigation() {
     <nav className="platform-bottom-nav" aria-label="Mobile navigation">{navLinks(mobileNavigation)}</nav>
   </>;
 }
+
+

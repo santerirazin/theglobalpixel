@@ -3,13 +3,13 @@ import { ArrowRight, ChartNoAxesCombined, Layers3, Smartphone } from "lucide-rea
 
 export default function WelcomePage() {
   return <main className="welcome-page">
-    <header><Link className="wordmark" href="/"><span className="mark"><i/><i/><i/><i/></span> THE GLOBAL PIXEL</Link><Link className="button" href="/signin">Sign in</Link></header>
+    <header><Link className="wordmark" href="/"><span className="mark"><i/><i/><i/><i/></span> THE GLOBAL PIXEL</Link><Link className="button" href="/account-access">Sign in</Link></header>
     <section className="welcome-hero">
       <div><div className="section-label">THE GLOBAL PIXEL</div><h1>Own a piece of the pixel market.</h1>
-      <p>Explore a million unique pixels, build your portfolio and follow prices in one place. Start with demo credits.</p>
-      <Link className="button" href="/signin?mode=signup">Create account <ArrowRight size={18}/></Link></div>
+      <p>Explore a million unique pixels, build your collection and follow prices in one place. Start with demo credits.</p>
+      <Link className="button" href="/account-access?mode=signup">Create account <ArrowRight size={18}/></Link></div>
       <div className="welcome-visual" aria-label="Illustration of the pixel application">
-        <div className="welcome-screen"><small>THE GLOBAL PIXEL</small><strong>Portfolio</strong><div className="welcome-grid">{Array.from({length: 80}, (_, i) => <i key={i}/>)}</div></div>
+        <div className="welcome-screen"><small>THE GLOBAL PIXEL</small><strong>Collection</strong><div className="welcome-grid">{Array.from({length: 80}, (_, i) => <i key={i}/>)}</div></div>
         <div className="welcome-phone"><Smartphone size={20}/><strong>Pixel price</strong><ChartNoAxesCombined size={54}/><small>Demo market</small></div>
       </div>
     </section>
@@ -17,3 +17,4 @@ export default function WelcomePage() {
     <Link className="text-link" href="/">Continue to Home</Link>
   </main>;
 }
+

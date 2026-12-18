@@ -23,7 +23,7 @@ export default function AboutPage() {
 
         <section className="about-cards">
           <article className="about-card"><div><Layers3 /></div><h2>Acquire pixel assets</h2><p>Each pixel is a unique digital asset with a permanent coordinate and ownership record. Users can buy available pixels or purchase active resale offers.</p><Link href="/marketplace">View the marketplace <ArrowUpRight size={14} /></Link></article>
-          <article className="about-card"><div><TrendingUp /></div><h2>Seek potential returns</h2><p>An owner may list a pixel for more than its purchase cost. If another user completes that purchase, the seller may earn a profit after applicable fees.</p><Link href="/analytics">Review market activity <ArrowUpRight size={14} /></Link></article>
+          <article className="about-card"><div><TrendingUp /></div><h2>Seek potential returns</h2><p>An owner may list a pixel for more than its purchase cost. If another user completes that purchase, the seller may earn a profit after applicable fees.</p><Link href="/statistics">Review market activity <ArrowUpRight size={14} /></Link></article>
           <article className="about-card"><div><ShieldCheck /></div><h2>Understand the risks</h2><p>Demand, resale value, timing, and profit are uncertain. Listings may never sell, and there is no promise that a pixel will appreciate or find a buyer.</p><Link href="/policies/risk-disclosure">Read the risk disclosure <ArrowUpRight size={14} /></Link></article>
         </section>
 
@@ -42,3 +42,4 @@ export default function AboutPage() {
     </main>
   );
 }
+

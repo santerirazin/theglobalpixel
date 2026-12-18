@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
+import SalesChart from "@/components/charts/SalesChart";
+import { TrendBadge } from "@/components/charts/TrendBadge";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 
@@ -70,7 +72,7 @@ export default function HomeExperience() {
   return <main className="home-dashboard">
     <div className="home-dashboard-shell">
       <section className="home-price-panel">
-        <div className="section-label">PIXEL PRICE</div>
+        <div className="section-label">PIXEL PRICE</div><div className="chart-trend"><TrendBadge kind="price" first={points[0]?.cents} last={current}/></div>
         <h1>{current != null ? money(current) : "—"}</h1>
         <p>{!loaded ? "Loading price…" : current == null ? "Price unavailable" : "Current purchase price · test credits"}</p>
         {points.length > 0 && <div className="home-price-chart"
@@ -87,10 +89,11 @@ export default function HomeExperience() {
       </section>
       <section className="home-dashboard-top">
         <div><div className="section-label">THE GLOBAL PIXEL</div><h2>Trade digital pixels</h2>
-          <div className="home-dashboard-actions"><Link className="button" href="/explore"><ArrowDownLeft size={18}/> Buy pixels</Link><Link className="button" href="/marketplace"><ArrowUpRight size={18}/> Sell pixels</Link></div>
+          <div className="home-dashboard-actions"><Link className="button" href="/explore"><ArrowDownLeft size={18}/> Buy pixels</Link><Link className="button" href="/marketplace"><ArrowUpRight size={18}/> Sell pixels</Link><Link className="button" href="/collection">See my collection</Link></div>
         </div>
         <div className="home-quick-stats"><article><span>Your balance</span><strong>{balance != null ? money(balance) : signedIn ? "—" : "Sign in"}</strong><small>Demo credits</small></article></div>
       </section>
+      <SalesChart />
       <section className="home-about"><div className="section-label">ABOUT THE PROJECT</div><h2>One million digital pixels</h2>
         <p>Each pixel has a permanent position and an owner. Buy available pixels, list your own for sale, and follow prices. A resale may bring a profit after fees if demand grows. Prices can also fall and sales are never guaranteed.</p>
         <p>Trading currently uses demo credits with no cash value.</p><Link className="text-link" href="/about">Learn more <ArrowUpRight size={16}/></Link>
@@ -99,3 +102,4 @@ export default function HomeExperience() {
     </div>
   </main>;
 }
+
