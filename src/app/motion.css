@@ -14,3 +14,15 @@ button:disabled { cursor:not-allowed; }
 @media(prefers-reduced-motion:reduce) {
   *,*::before,*::after { animation-duration:.01ms!important; transition-duration:.01ms!important; scroll-behavior:auto!important; }
 }
+
+.motion-wait {opacity:.82;transform:translateY(7px)}
+.motion-revealed {animation:section-reveal .4s var(--motion-ease) both}
+.motion-wait:focus-within {opacity:1;transform:none}
+@keyframes section-reveal {from{opacity:.82;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+@media(hover:hover) and (pointer:fine) {
+  .listing-ad-card,.owned-pixel,.settings-card {transition:background-color .2s,border-color .2s,transform .2s,box-shadow .2s}
+  .listing-ad-card:hover,.owned-pixel:hover {transform:translateY(-2px);box-shadow:0 6px 16px #0003}
+}
+@media(prefers-reduced-motion:reduce) {
+  .motion-wait,.motion-revealed {opacity:1!important;transform:none!important;animation:none!important}
+}

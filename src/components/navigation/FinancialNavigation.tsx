@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import AccountNav from "@/components/navigation/AccountNav";
 
 const links = [
-  ["/","Overview"], ["/marketplace","Markets"], ["/marketplace#trade","Trade"],
+  ["/","Overview"], ["/marketplace","Markets"], ["/trade","Trade"],
   ["/portfolio","Portfolio"], ["/analytics","Analytics"], ["/explore","Asset Explorer"],
 ];
 export default function FinancialNavigation({ signedIn }: { signedIn: boolean }) {

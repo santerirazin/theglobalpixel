@@ -9,7 +9,7 @@ import FinancialNavigation from "@/components/navigation/FinancialNavigation";
 import ProductHomepage from "@/components/product-home/ProductHomepage";
 
 const accountPages = ["/account-access", "/signin", "/reset-password", "/auth/callback"];
-const publicRoutes = ["/", "/explore", "/marketplace", "/statistics", "/analytics", "/activity", "/about", "/help", "/policies", "/contact"];
+const publicRoutes = ["/", "/trade", "/explore", "/marketplace", "/statistics", "/analytics", "/activity", "/about", "/help", "/policies", "/contact"];
 
 export default function PlatformExperience({ children }: { children: ReactNode }) {
   const pathname = (usePathname() ?? "/").replace(/\/$/, "") || "/";

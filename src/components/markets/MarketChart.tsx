@@ -14,6 +14,7 @@ export default function MarketChart({ trades, status, compact=false, title }: { 
   const volume=useRef<ISeriesApi<"Histogram"> | null>(null);
   const previous=useRef<Candle[]>([]);
   const [selected,setSelected]=useState<Interval>("ALL");
+  const previousPeriod=useRef<Interval>("ALL");
   const [hover,setHover]=useState<Candle | null>(null);
   const available=useMemo(() => {
     const oldest=trades.length ? Date.parse(trades[0].created_at) : Date.now();
@@ -26,6 +27,12 @@ export default function MarketChart({ trades, status, compact=false, title }: { 
   const bucket=period.label==="ALL" ? age<3600?60:age<86400?300:age<604800?3600:age<31536000?86400:2592000 : period.bucket;
   const data=useMemo(() => aggregateCandles(trades,bucket,Number.isFinite(period.duration) ? Date.now()-period.duration*1000 : 0),[trades,period,bucket]);
   const current=hover ?? data.at(-1);
+  useEffect(()=>{
+    if(previousPeriod.current!==selected && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      host.current?.animate([{opacity:.7},{opacity:1}],{duration:220,easing:"ease-out"});
+    }
+    previousPeriod.current=selected;
+  },[selected]);
   useEffect(() => {
     if (!host.current) return;
     const api=createChart(host.current,{
