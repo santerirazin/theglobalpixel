@@ -338,3 +338,9 @@ html[data-theme="light"] body .trend-badge.neutral,html[data-theme="light"] body
 .chart-container .price-hover-label{top:0;right:0}
 .analytics-lower-grid:has(> :only-child){grid-template-columns:1fr}
 @media(max-width:650px){.sales-chart-panel .timeframe-tabs{width:100%}.chart-trend{flex-wrap:wrap}}
+
+.public-content{min-height:100vh}
+.welcome-actions{display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+.welcome-secondary{font-size:15px;font-weight:600;text-decoration:underline;text-underline-offset:4px}
+.welcome-footer{margin:38px auto 0;max-width:1500px;color:#aabbd0;font-size:13px;line-height:1.5}
+html[data-theme="light"] .welcome-footer{color:#40536a!important}
