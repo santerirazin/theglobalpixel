@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import FinancialPlot from "@/components/charts/FinancialPlot";
+import ChartPlaceholder from "@/components/charts/ChartPlaceholder";
 import { TrendBadge } from "@/components/charts/TrendBadge";
 
 type Period = "24H" | "7D" | "30D" | "90D" | "1Y" | "ALL";
@@ -34,12 +36,12 @@ export default function SalesChart() {
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [hover, setHover] = useState<number | null>(null);
+
   const [rangeStart, setRangeStart] = useState<number | null>(null);
   const [previousCount, setPreviousCount] = useState<number | null>(null);
   useEffect(() => {
     let active = true;
-    setLoading(true); setError(""); setHover(null);
+    setLoading(true); setError("");
     async function load() {
       if (!isSupabaseConfigured()) { setError("Sales data is unavailable."); setLoading(false); return; }
       const option = options.find(o => o.value === period)!;
@@ -72,22 +74,16 @@ export default function SalesChart() {
     return result;
   }, [rows, period, rangeStart]);
   const max = Math.max(1, ...values.map(v => v.count));
-  const coords = values.map((v, i) => ({ x: values.length === 1 ? 0 : i * 800 / (values.length-1), y: 210 - v.count / max * 180 }));
-  const index = hover ?? values.length - 1;
-  const selected = values[index];
+  const coords = values.map((v, i) => ({ x: values.length === 1 ? 400 : i * 800 / (values.length-1), y: 210 - v.count / max * 180 }));
   return <section className="analytics-panel sales-chart-panel">
     <header className="analytics-panel-heading"><div><h2>Pixel purchases</h2><p>Completed purchases per time interval.</p></div>
       <div className="timeframe-tabs" role="group" aria-label="Sales chart timeframe">{options.map(o => <button key={o.value} className={period === o.value ? "active" : ""} aria-pressed={period === o.value} onClick={() => setPeriod(o.value)}>{o.value}</button>)}</div>
     </header>
     <div className="chart-trend"><TrendBadge kind="sales" first={period === "ALL" ? values[0]?.count : previousCount} last={period === "ALL" ? values.at(-1)?.count : values.reduce((sum, v) => sum + v.count, 0)}/><small>{period === "ALL" ? "First to last month" : "Compared with previous period"}</small></div>
-    {loading ? <div className="analytics-empty compact">Loading purchases…</div> : error ? <div className="analytics-empty compact">{error}</div> : !values.length ? <div className="analytics-empty compact">No recorded purchases yet.</div> :
-      <div className="sales-line-chart" onPointerMove={e => { const r = e.currentTarget.getBoundingClientRect(); setHover(Math.max(0, Math.min(values.length-1, Math.round((e.clientX-r.left)/r.width*(values.length-1))))); }} onPointerLeave={() => setHover(null)}>
-        <div className="price-hover-label">{selected?.count} purchases · {selected && new Date(selected.time).toLocaleString("en-US", { month: "short", day: "numeric", ...(period === "24H" ? { hour: "numeric" } : {}) })}</div>
-        <svg viewBox="0 0 800 240" preserveAspectRatio="none" role="img" aria-label="Completed pixel purchases over time">
-          {[30,90,150,210].map(y => <line key={y} x1="0" x2="800" y1={y} y2={y} className="chart-gridline"/>)}
-          <polyline points={coords.map(p => `${p.x},${p.y}`).join(" ")} className="chart-line" fill="none" vectorEffect="non-scaling-stroke"/>
-          {coords[index] && <line x1={coords[index].x} x2={coords[index].x} y1="0" y2="240" stroke="currentColor" opacity=".35"/>}
-        </svg>
-      </div>}
+    {loading ? <ChartPlaceholder label="Loading purchases"/> : error ? <div className="analytics-empty compact">{error}</div> : !values.length ? <div className="analytics-empty compact">No recorded purchases yet.</div> :
+      <div className="sales-line-chart"><FinancialPlot label="Completed pixel purchases over time" points={coords.map((p,i) => ({
+        ...p, label: new Date(values[i].time).toLocaleString("en-US"),
+        value: `${values[i].count.toLocaleString("en-US")} purchases`,
+      }))}/></div>}
   </section>;
 }

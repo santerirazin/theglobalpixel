@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import FinancialPlot from "@/components/charts/FinancialPlot";
+import ChartPlaceholder from "@/components/charts/ChartPlaceholder";
 import SalesChart from "@/components/charts/SalesChart";
 import { TrendBadge } from "@/components/charts/TrendBadge";
 import { createClient } from "@/lib/supabase/client";
@@ -18,7 +20,7 @@ const periods: { value: Period; range: number | null; bucket: string }[] = [
 const usd = (cents: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
 
 export default function AnalyticsPage() {
-  const [priceHover, setPriceHover] = useState<number | null>(null);
+
   const [period, setPeriod] = useState<Period>("30D");
   const [rows, setRows] = useState<Point[]>([]);
   const [bins, setBins] = useState<Bin[]>([]);
@@ -65,13 +67,19 @@ export default function AnalyticsPage() {
     {error && <p className="market-notice error" role="alert">{error}</p>}
     <div className="analytics-kpis"><article><span>Average executed sale · selected period</span><strong className="financial-data">{values.length ? usd(Math.round(values.at(-1)!)) : "—"}</strong><small>Last available bucket average</small></article><article><span>Latest executed sale</span><strong className="financial-data">{summary?.latest_sale_cents == null ? "—" : usd(summary.latest_sale_cents)}</strong><small>{latestAt ? new Date(latestAt).toLocaleString("en-US") : "No recorded sale"}</small></article><article><span>Price change · period</span><strong className="financial-data">{change === null ? "—" : `${change > 0 ? "+" : ""}${change.toFixed(2)}%`}</strong><small>{change === null ? "Requires two periods with recorded sales" : "First bucket average to latest bucket average"}</small></article><article><span>Completed trades · all time</span><strong className="financial-data">{summary?.completed_trades ?? 0}</strong><small>Verified transactions only</small></article></div>
     <section className="analytics-panel"><header className="analytics-panel-heading"><div><h2>Average executed sale price</h2><div className="chart-trend"><TrendBadge kind="price" first={values.length ? values[0] : null} last={values.length ? values.at(-1) : null}/></div><p>Actual trades grouped by transaction timestamp. Active listings are excluded.</p></div><div className="timeframe-tabs" role="group" aria-label="Chart timeframe">{periods.map((option) => <button key={option.value} className={period === option.value ? "active" : ""} aria-pressed={period === option.value} onClick={() => setPeriod(option.value)}>{option.value}</button>)}</div></header>
-      {loading ? <div className="analytics-empty">Loading verified history…</div> : noData ? <div className="analytics-empty"><strong>Not enough historical trading data yet.</strong><span>Charts appear after completed pixel sales are recorded.</span></div> : <div className="chart-container" onPointerMove={e => { const r = e.currentTarget.getBoundingClientRect(); setPriceHover(Math.max(0, Math.min(rows.length-1, Math.round((e.clientX-r.left)/r.width*(rows.length-1))))); }} onPointerLeave={() => setPriceHover(null)}><div className="price-hover-label">{usd(Math.round(values[priceHover ?? values.length-1] ?? 0))}</div><div className="chart-y-labels">{chart.guides.slice().reverse().map((value, index) => <span key={index}>{usd(Math.round(value))}</span>)}</div><svg className="price-chart" viewBox="0 0 900 300" role="img" aria-label={`Historical average pixel sale price for ${period}`} preserveAspectRatio="none"><defs><linearGradient id="priceFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="var(--chart-line)" stopOpacity=".23"/><stop offset="100%" stopColor="var(--chart-line)" stopOpacity="0"/></linearGradient></defs>{[0,1,2,3].map((line) => <line key={line} x1="32" x2="868" y1={32 + line * 78} y2={32 + line * 78} className="chart-gridline"/>)}<polygon points={`32,270 ${chart.points} 868,270`} fill="url(#priceFill)"/><polyline points={chart.points} className="chart-line" fill="none" vectorEffect="non-scaling-stroke"/>{priceHover != null && chart.dots[priceHover] && <line x1={chart.dots[priceHover].x} x2={chart.dots[priceHover].x} y1="0" y2="300" stroke="currentColor" opacity=".35"/>}</svg><div className="chart-x-labels">{rows.length > 1 ? <><span>{new Date(rows[0].period).toLocaleDateString("en-US")}</span><span>{new Date(rows.at(-1)!.period).toLocaleDateString("en-US")}</span></> : rows.length === 1 ? <span>{new Date(rows[0].period).toLocaleString("en-US")}</span> : null}</div></div>}
+      {loading ? <ChartPlaceholder label="Loading verified history"/> : noData ?
+        <div className="analytics-empty"><strong>Not enough historical trading data yet.</strong><span>Charts appear after completed pixel sales are recorded.</span></div> :
+        <div className="chart-container">
+          <div className="chart-y-labels">{chart.guides.slice().reverse().map((value,index) => <span key={index}>{usd(Math.round(value))}</span>)}</div>
+          <FinancialPlot width={900} height={300} label={`Historical average pixel sale price for ${period}`} points={chart.dots.map(p => ({
+            x:p.x, y:p.y, label:new Date(p.row.period).toLocaleString("en-US"),
+            value:usd(Number(p.row.average_price_cents)), detail:`${p.row.trade_count} sales`,
+          }))}/>
+          <div className="chart-x-labels"><span>{new Date(rows[0].period).toLocaleDateString("en-US")}</span><span>{new Date(rows.at(-1)!.period).toLocaleDateString("en-US")}</span></div>
+        </div>}
     </section>
     <SalesChart /><div className="analytics-lower-grid">
       <section className="analytics-panel"><header className="analytics-panel-heading"><div><h2>Executed sale price distribution</h2><p>Ten equal-width price ranges based on actual sales.</p></div></header>{noData ? <div className="analytics-empty compact">Not enough historical trading data yet.</div> : <div className="distribution-list">{bins.map((bin) => <div className="distribution-row" key={bin.bucket}><span>{bin.lowest_price_cents === bin.highest_price_cents ? usd(bin.lowest_price_cents) : `${usd(bin.lowest_price_cents)}–${usd(bin.highest_price_cents)}`}</span><i><b style={{ width: `${bin.trade_count / Math.max(...bins.map((entry) => entry.trade_count)) * 100}%` }} /></i><strong>{bin.trade_count}</strong></div>)}</div>}</section></div>
     <p className="analytics-methodology">Methodology: averages are arithmetic means of completed trade prices in each displayed time bucket; trading volume is the sum of those same transaction prices; trade counts exclude cancelled listings because listings are not transactions. Price change compares the first and last bucket averages when both exist. Active asks are shown separately in Marketplace. These statistics are historical descriptions, not an estimate of current value or guaranteed proceeds.</p>
   </main>;
 }
-
-
-

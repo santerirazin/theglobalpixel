@@ -206,6 +206,21 @@ export default function PixelMap() {
     });
   }, [baseScale, dimensions]);
 
+  function animateZoom(factor: number) {
+    const zoom = Math.min(42, Math.max(1, camera.zoom * factor));
+    if (zoom === camera.zoom) return;
+    const target = { zoom, panX: camera.panX * zoom / camera.zoom, panY: camera.panY * zoom / camera.zoom };
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { setCamera(target); return; }
+    if (frameRef.current != null) cancelAnimationFrame(frameRef.current);
+    const from = camera, start = performance.now();
+    const tick = (now: number) => {
+      const t = Math.min(1, (now-start)/190), ease = 1-Math.pow(1-t, 3);
+      setCamera({ zoom: from.zoom+(target.zoom-from.zoom)*ease, panX: from.panX+(target.panX-from.panX)*ease, panY: from.panY+(target.panY-from.panY)*ease });
+      if (t<1) frameRef.current=requestAnimationFrame(tick); else frameRef.current=null;
+    };
+    frameRef.current=requestAnimationFrame(tick);
+  }
+
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -338,7 +353,9 @@ export default function PixelMap() {
       setCamera({ zoom: from.zoom + (target.zoom - from.zoom) * eased, panX: from.panX + (target.panX - from.panX) * eased, panY: from.panY + (target.panY - from.panY) * eased });
       if (t < 1) frameRef.current = requestAnimationFrame(animate); else frameRef.current = null;
     };
-    frameRef.current = requestAnimationFrame(animate);
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      frameRef.current = null; setCamera(target);
+    } else frameRef.current = requestAnimationFrame(animate);
     const id = point.y * WORLD + point.x + 1; setSelected(point); setSelectedIds([id]); setPixelRecord(null);
   }
 
@@ -359,6 +376,11 @@ export default function PixelMap() {
     if (error) { setMapError(error.message); return; }
     if (data !== selectedIds.length) { setMapError("The selected pixels could not all be updated."); return; }
     setPixelRecord((record) => record ? { ...record, color: color.toUpperCase() } : record);
+    for (const id of selectedIds) {
+      const cached = priceCache.current.get(id);
+      if (cached) priceCache.current.set(id, { ...cached, color: color.toUpperCase() });
+    }
+    setPurchaseNotice("Pixel color saved.");
     setVisiblePixels((current) => { const updated = new Map(current); for (const id of selectedIds) { const item = updated.get(id); if (item) updated.set(id, { ...item, color: color.toUpperCase() }); } return updated; });
   }
 
@@ -396,8 +418,14 @@ export default function PixelMap() {
     <section className="explore-layout" aria-label="Interactive pixel map">
       <div className="map-frame"><div className="canvas-label"><ScanSearch size={15} /> PIXEL UNIVERSE <span>1000 × 1000</span><select aria-label="Map visualization filter" value={mapFilter} onChange={(event) => setMapFilter(event.target.value as MapFilter)}>{FILTERS.map((filter) => <option value={filter.value} key={filter.value}>{filter.label}</option>)}</select></div>
         <div className="canvas-wrap"><canvas ref={canvasRef} aria-label="Interactive map. Drag to pan, pinch or scroll to zoom, and select coordinates. Tap pixels to select several for purchase, or enable area selection." className={isDragging ? "dragging" : ""} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp} onPointerLeave={() => { if (!pointerRef.current) { setHovered(null); setHoverScreen(null); } }} />
+          {scale >= 3 && selectedIds.map(id => {
+            const left = origin.x + ((id - 1) % WORLD) * scale;
+            const top = origin.y + Math.floor((id - 1) / WORLD) * scale;
+            if (left + scale < 0 || top + scale < 0 || left > dimensions.width || top > dimensions.height) return null;
+            return <span key={id} className="map-selection-outline" aria-hidden="true" style={{ left, top, width: scale, height: scale }}/>;
+          })}
           {hovered && hoverScreen && <div className="map-tooltip" style={{ left: Math.min(hoverScreen.x + 14, dimensions.width - 235), top: Math.max(hoverScreen.y - 112, 8) }}><strong>Pixel #{String(hovered.y * WORLD + hovered.x + 1).padStart(6, "0")}</strong><span>Coordinates {hovered.x}, {hovered.y}</span><span>Status · {hoverRecord?.status ?? tooltipPixel?.status ?? (isSupabaseConfigured() ? "Loading…" : "Available")}</span><span className="tooltip-color"><i style={{ backgroundColor: hoverRecord?.color ?? tooltipPixel?.color ?? DEFAULT_COLOR }} />Color · {hoverRecord?.color ?? tooltipPixel?.color ?? DEFAULT_COLOR}</span><span>Owner · {hoverRecord ? hoverRecord.is_mine ? `You (@${hoverRecord.owner_username})` : hoverRecord.owner_username ? `@${hoverRecord.owner_username}` : "Unowned" : isSupabaseConfigured() ? "Loading…" : "Unavailable"}</span>{(hoverRecord?.asking_price_cents ?? tooltipPixel?.asking_price_cents) != null && <span>Asking · {new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format((hoverRecord?.asking_price_cents ?? tooltipPixel?.asking_price_cents ?? 0) / 100)}</span>}</div>}
-          <div className="map-floating-toolbar" aria-label="Map tools"><button aria-label="Zoom in" onClick={() => zoomAt(1.4)}><Plus size={16} /></button><span>{Math.round(camera.zoom * 100)}%</span><button aria-label="Zoom out" onClick={() => zoomAt(1 / 1.4)}><Minus size={16} /></button><button aria-label="Center map" onClick={() => centerOn(selected ?? { x: 499, y: 499 }, Math.max(camera.zoom, 12))}><LocateFixed size={15} /></button><button aria-label="Reset map view" onClick={() => { setCamera({ zoom: 1, panX: 0, panY: 0 }); setSelectionRect(null); }}><RotateCcw size={14} /></button><button className={selectionMode ? "active" : ""} aria-label={selectionMode ? "Disable area selection" : "Enable area selection"} onClick={() => setSelectionMode((enabled) => !enabled)}><SquareDashedMousePointer size={15} /></button></div>
+          <div className="map-floating-toolbar" aria-label="Map tools"><button aria-label="Zoom in" onClick={() => animateZoom(1.4)}><Plus size={16} /></button><span>{Math.round(camera.zoom * 100)}%</span><button aria-label="Zoom out" onClick={() => animateZoom(1 / 1.4)}><Minus size={16} /></button><button aria-label="Center map" onClick={() => centerOn(selected ?? { x: 499, y: 499 }, Math.max(camera.zoom, 12))}><LocateFixed size={15} /></button><button aria-label="Reset map view" onClick={() => { setCamera({ zoom: 1, panX: 0, panY: 0 }); setSelectionRect(null); }}><RotateCcw size={14} /></button><button className={selectionMode ? "active" : ""} aria-label={selectionMode ? "Disable area selection" : "Enable area selection"} onClick={() => setSelectionMode((enabled) => !enabled)}><SquareDashedMousePointer size={15} /></button></div>
           <div className="map-map-label"><Crosshair size={12} />{selected ? `${selected.x}, ${selected.y}` : "1000 × 1000"} <span>· {selectionCount} selected</span></div>
         </div>
         <div className="map-controls"><span className="map-hint">{selectionMode ? "Drag a rectangle to select · up to 100 pixels" : "Drag to move · Tap pixels to add to your selection · Pinch to zoom"}</span><span className="map-hint">Grid guides every {scale >= 0.3 ? "10" : "100"} pixels</span></div>
@@ -434,6 +462,6 @@ function PixelColorEditor({ color, count, busy, onApply }: { color: string; coun
     <label className="color-hex-field">HEX<input aria-label="HEX color" value={hexInput} maxLength={7} onChange={(event) => { const value = event.target.value.toUpperCase(); if (/^#?[0-9A-F]{0,6}$/.test(value)) { setHexInput(value.startsWith("#") ? value : `#${value}`); if (/^#?[0-9A-F]{6}$/.test(value)) setDraft(value.startsWith("#") ? value : `#${value}`); } }} /></label>
     <fieldset className="rgb-inputs"><legend>RGB</legend>{rgb.map((value, index) => <label key={index}><span>{["R", "G", "B"][index]}</span><input aria-label={`${["Red", "Green", "Blue"][index]} value`} type="number" inputMode="numeric" min="0" max="255" value={value} onChange={(event) => updateRgb(index, event.target.value)} /></label>)}</fieldset>
     <div className="color-palette" aria-label="Color presets">{COLOR_PRESETS.map((preset) => <button type="button" key={preset} aria-label={`Choose ${preset}`} aria-pressed={draft === preset} style={{ backgroundColor: preset }} onClick={() => setDraft(preset)} />)}</div>
-    <div className="color-editor-actions"><button className="button" type="button" disabled={busy || !/^#[0-9A-F]{6}$/.test(draft)} onClick={() => onApply(draft)}>{busy ? "Saving…" : count > 1 ? `Apply Color to ${count} pixels` : "Apply Color"}</button><button type="button" className="color-cancel" disabled={busy} onClick={() => setDraft(color.toUpperCase())}>Cancel</button></div>
+    <div className="color-editor-actions"><button className="button" type="button" aria-busy={busy} disabled={busy || !/^#[0-9A-F]{6}$/.test(draft)} onClick={() => onApply(draft)}>{busy ? "Saving…" : count > 1 ? `Apply Color to ${count} pixels` : "Apply Color"}</button><button type="button" className="color-cancel" disabled={busy} onClick={() => setDraft(color.toUpperCase())}>Cancel</button></div>
   </section>;
 }

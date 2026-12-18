@@ -5,7 +5,11 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowRight, ArrowUpRight, Compass, Layers3, MousePointer2, Wallet } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
-import { DeviceVisuals, PixelArtwork, ProductVisual } from "@/components/product-home/ProductVisual";
+import { ProductVisual } from "@/components/product-home/ProductVisual";
+import { PixelArtwork } from "@/components/product-home/PixelArtwork";
+import ProductStory from "@/components/product-home/ProductStory";
+import { InfoTip } from "@/components/motion/InfoTip";
+import ReadingProgress from "@/components/motion/ReadingProgress";
 import ExecutedPriceChart from "@/components/product-home/ExecutedPriceChart";
 import SalesChart from "@/components/charts/SalesChart";
 
@@ -74,6 +78,7 @@ export default function ProductHomepage() {
     { label: "Your collection", value: owned == null ? "—" : owned.toLocaleString("en-US"), note: owned == null ? "Sign in to view holdings" : "Pixels owned" },
   ];
   return <main className="product-home">
+    <ReadingProgress/>
     <section className="product-hero product-container">
       <div className="product-hero-copy">
         <span className="product-eyebrow"><span className="product-indicator"/> THE GLOBAL PIXEL</span>
@@ -83,7 +88,7 @@ export default function ProductHomepage() {
           <Link className="product-secondary" href="/marketplace">Explore Marketplace <ArrowUpRight size={17}/></Link></div>
         <div className="hero-caption"><span>1,000,000</span> unique coordinates <i/> Demo marketplace</div>
       </div>
-      <ProductVisual prices={prices}/>
+      <ProductVisual data={{ prices, listings, owned }}/>
     </section>
     <div className="product-container product-sections">
       {owned != null && <section className="personal-overview"><div><span className="product-eyebrow">YOUR ACCOUNT</span><strong>{balance == null ? "—" : usd(balance)}</strong><small>Demo balance</small></div>
@@ -110,17 +115,14 @@ export default function ProductHomepage() {
           <Link className="product-inline-link" href={`/explore?pixel=${l.pixel_id}`}>View pixel <ArrowRight size={16}/></Link></div>
         </article>)}</div> : <div className="product-empty">{state === "loading" ? "Loading active listings…" : state === "unavailable" ? "Listings are currently unavailable." : "No active listings yet."}</div>}
       </section></Reveal>
-      <Reveal><ExecutedPriceChart/></Reveal>
+      <Reveal><div className="chart-explainer"><InfoTip label="About executed prices">Executed prices are amounts paid in completed sales. Active asking prices can differ.</InfoTip></div><ExecutedPriceChart/></Reveal>
       <Reveal><SalesChart/></Reveal>
       <Reveal><section className="product-section">
         <div className="product-section-heading"><div><span className="product-eyebrow">GETTING STARTED</span><h2>How it works</h2></div></div>
         <div className="product-steps">{steps.map(({ icon: Icon, title, text }, i) => <article key={title}>
           <div className="step-icon"><Icon size={23}/></div><small>0{i+1}</small><h3>{title}</h3><p>{text}</p></article>)}</div>
       </section></Reveal>
-      <Reveal><section className="product-section product-mobile-section">
-        <div className="product-section-copy"><span className="product-eyebrow">MOBILE EXPERIENCE</span><h2>Your collection, wherever you are.</h2>
-        <p>Explore coordinates and review your holdings in a layout designed for small screens.</p></div><DeviceVisuals prices={prices}/>
-      </section></Reveal>
+      <ProductStory data={{ prices, listings, owned }}/>
       <Reveal><section className="product-final"><div><span className="product-eyebrow">EXPLORE THE GRID</span><h2>Find your next pixel.</h2></div>
         <Link className="product-primary" href="/explore">Explore the Map <ArrowRight size={18}/></Link></section></Reveal>
       <footer className="product-footer"><strong>THE GLOBAL PIXEL</strong><nav aria-label="Footer">
