@@ -63,6 +63,7 @@ export default function HomeExperience() {
   const end = points.at(-1)?.time ?? 0;
   const coords = points.length === 1 ? [{ x: 0, y: 120 }, { x: 800, y: 120 }] :
     points.map(p => ({ x: (p.time - start) / Math.max(end - start, 1) * 800, y: 210 - (p.cents - min) / Math.max(max - min, 1) * 180 }));
+  const line = coords.flatMap((p, index) => index ? [{ x: p.x, y: coords[index - 1].y }, p] : [p]);
   const x = Math.max(0, Math.min(800, hover * 800));
   const point = points.reduce<PricePoint | undefined>((last, p) => p.time <= start + hover * (end - start) ? p : last, points[0]);
 
@@ -78,7 +79,7 @@ export default function HomeExperience() {
           <div className="price-hover-label">{point && money(point.cents)}</div>
           <svg viewBox="0 0 800 240" preserveAspectRatio="none" role="img" aria-label="Current pixel price and prices of active offers">
             {[30,90,150,210].map(y => <line key={y} x1="0" x2="800" y1={y} y2={y} stroke="currentColor" opacity=".12" />)}
-            <polyline points={coords.map(p => `${p.x},${p.y}`).join(" ")} fill="none" stroke="#438be8" strokeWidth="3" vectorEffect="non-scaling-stroke" />
+            <polyline points={line.map(p => `${p.x},${p.y}`).join(" ")} fill="none" stroke="#438be8" strokeWidth="3" vectorEffect="non-scaling-stroke" />
             <line x1={x} x2={x} y1="0" y2="240" stroke="currentColor" opacity=".5" />
           </svg>
         </div>}
