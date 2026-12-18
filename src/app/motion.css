@@ -1,28 +1,218 @@
 :root {
-  --motion-fast:160ms; --motion-card:240ms; --motion-menu:200ms; --motion-page:300ms;
-  --motion-ease:cubic-bezier(.2,.7,.2,1); --motion-blue:#55a7f2;
+  --motion-fast: 160ms;
+  --motion-card: 240ms;
+  --motion-menu: 200ms;
+  --motion-dialog: 300ms;
+  --motion-page: 300ms;
+  --motion-ease: cubic-bezier(.2,.7,.2,1);
+  --motion-blue: #65a9f5;
 }
-button,.button { transition:background-color var(--motion-fast),color var(--motion-fast),border-color var(--motion-fast),transform var(--motion-fast); }
-:where(button,a,input,select,textarea,[tabindex]):focus-visible { outline:2px solid #55a7f2; outline-offset:3px; }
-button:disabled { cursor:not-allowed; }
-.page-enter { animation:finance-enter 220ms var(--motion-ease) both; }
-@keyframes finance-enter { from {opacity:.85} to {opacity:1} }
-@media(hover:hover) and (pointer:fine) {
-  .listing-ad-card,.owned-pixel,.settings-card { transition:border-color var(--motion-card),background-color var(--motion-card); }
-  .listing-ad-card:hover,.owned-pixel:hover { border-color:#55a7f2; }
+button, .button, .product-primary, .product-secondary {
+  transition: background-color var(--motion-fast) var(--motion-ease), color var(--motion-fast) var(--motion-ease), border-color var(--motion-fast) var(--motion-ease), box-shadow var(--motion-fast) var(--motion-ease), transform var(--motion-fast) var(--motion-ease);
 }
-@media(prefers-reduced-motion:reduce) {
-  *,*::before,*::after { animation-duration:.01ms!important; transition-duration:.01ms!important; scroll-behavior:auto!important; }
+:where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid #65a9f5;
+  outline-offset: 3px;
+}
+:where(input, select, textarea) { transition: border-color var(--motion-fast), box-shadow var(--motion-fast), background-color var(--motion-fast); }
+:where(input, select, textarea):focus-visible { box-shadow: 0 0 0 3px #65a9f52a; }
+button:disabled { cursor: not-allowed; }
+@media (hover: hover) and (pointer: fine) {
+  :where(.product-primary,.product-secondary,.button):not(:disabled):hover { transform: translateY(-1px); }
+  :where(.owned-pixel,.product-metrics article,.product-steps article,.product-listings article,.about-card,.settings-card) {
+    transition: transform var(--motion-card) var(--motion-ease), border-color var(--motion-card), box-shadow var(--motion-card);
+  }
+  :where(.owned-pixel,.product-metrics article,.product-steps article,.product-listings article,.about-card,.settings-card):hover {
+    transform: translateY(-2px) scale(1.02);
+    border-color: #65a9f578;
+    box-shadow: 0 12px 30px #00000020;
+  }
+}
+.motion-revealed { animation: motion-reveal 420ms var(--motion-ease) both; }
+@keyframes motion-reveal { from { opacity: .68; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+.page-enter { animation: motion-page var(--motion-page) var(--motion-ease) both; }
+@keyframes motion-page { from { opacity: .72; } to { opacity: 1; } }
+details[open] :where(.account-menu-panel,.theme-switch-menu), .tutorial-modal, .delete-dialog {
+  animation: motion-menu var(--motion-menu) var(--motion-ease) both;
+}
+@keyframes motion-menu { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: translateY(0); } }
+
+.info-tip { position: relative; display: inline-flex; vertical-align: middle; }
+.info-tip button { display: grid; place-items: center; padding: 3px; border: 0; color: inherit; background: transparent; cursor: help; }
+.info-tip-content {
+  position: absolute; z-index: 20; bottom: calc(100% + 9px); left: 50%; width: max-content; max-width: min(250px,75vw);
+  padding: 9px 12px; border: 1px solid #415269; border-radius: 9px; background: #192536; color: #e8f1ff;
+  font-size: 12px; line-height: 1.45; font-weight: 400; text-align: left; box-shadow: 0 6px 18px #0004;
+  opacity: 0; visibility: hidden; pointer-events: none; transform: translate(-50%,4px);
+  transition: opacity 160ms, transform 160ms, visibility 160ms;
+}
+.info-tip.tip-open .info-tip-content, .info-tip:has(button:focus-visible) .info-tip-content { opacity: 1; visibility: visible; transform: translate(-50%,0); }
+@media (hover:hover) and (pointer:fine) {
+  .info-tip:hover .info-tip-content { opacity: 1; visibility: visible; transform: translate(-50%,0); transition-delay: 180ms; }
 }
 
-.motion-wait {opacity:.82;transform:translateY(7px)}
-.motion-revealed {animation:section-reveal .4s var(--motion-ease) both}
-.motion-wait:focus-within {opacity:1;transform:none}
-@keyframes section-reveal {from{opacity:.82;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
-@media(hover:hover) and (pointer:fine) {
-  .listing-ad-card,.owned-pixel,.settings-card {transition:background-color .2s,border-color .2s,transform .2s,box-shadow .2s}
-  .listing-ad-card:hover,.owned-pixel:hover {transform:translateY(-2px);box-shadow:0 6px 16px #0003}
+.financial-plot { position: relative; width: 100%; height: 100%; min-width: 0; color: #8da1b9; }
+.financial-plot svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.chart-container > .financial-plot { height: 300px; }
+.sales-line-chart > .financial-plot, .executed-plot > .financial-plot { height: 100%; }
+.portfolio-chart .financial-plot { height: 120px; display: block; }
+.portfolio-chart .financial-plot svg { height: 100%; }
+.plot-horizontal, .plot-vertical { stroke: currentColor; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.plot-horizontal { opacity: .19; }
+.plot-vertical { opacity: .13; }
+.plot-line { stroke: var(--motion-blue); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 0; animation: plot-draw 600ms var(--motion-ease) both; }
+.plot-fill { animation: plot-fade 450ms ease both; }
+.plot-crosshair { stroke: #91a5bd; stroke-width: 1; opacity: .8; vector-effect: non-scaling-stroke; }
+.plot-highlight { fill: #65a9f5; stroke: #dceaff; stroke-width: 2; vector-effect: non-scaling-stroke; }
+@keyframes plot-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes plot-fade { from { opacity: 0; } to { opacity: 1; } }
+.financial-tooltip {
+  position: absolute; z-index: 4; top: 5px; transform: translateX(-50%); pointer-events: none; display: grid; gap: 2px;
+  padding: 7px 10px; white-space: nowrap; border: 1px solid #40536c; border-radius: 8px; background: #192536; color: #edf5ff;
+  box-shadow: 0 4px 14px #0003; font-size: 11px; line-height: 1.3;
 }
+.financial-tooltip strong { font-size: 13px; font-variant-numeric: tabular-nums; }
+.financial-tooltip span, .financial-tooltip small { color: #adbed4; }
+
+.iphone-motion { position: relative; container-type: inline-size; perspective: 900px; --tilt-x: 0deg; --tilt-y: 0deg; --edge-light: 50%; }
+.iphone-body {
+  position: relative; aspect-ratio: 71.9 / 150; border-radius: 13% / 6.2%;
+  background: linear-gradient(110deg,#5b626c 0%,#d1d6dc 2%,#727983 5%,#30343b 11%,#a5abb2 var(--edge-light),#333942 91%,#c7cdd3 98%,#555c66 100%);
+  box-shadow: 0 22px 40px #0007, 0 3px 8px #0008, inset 0 0 0 1px #e1e6eb80;
+  transform: rotateX(var(--tilt-x)) rotateY(var(--tilt-y)); transform-style: preserve-3d;
+}
+.iphone-button-side,.iphone-button-power { position: absolute; width: 1.1%; border-radius: 3px; background: linear-gradient(90deg,#626a73,#c4cad2); }
+.iphone-button-side { left: -.7%; top: 19%; height: 12%; }
+.iphone-button-power { right: -.7%; top: 25%; height: 10%; }
+.iphone-screen {
+  position: absolute; inset: 1.55% 3.05%; overflow: hidden; border: 1px solid #161b21; border-radius: 12% / 5.7%;
+  background: radial-gradient(ellipse at 85% 0%,#253c58 0%,#142235 43%,#0e1826 100%); color: #e9f2ff;
+  box-shadow: 0 0 0 1px #030507, inset 0 0 0 1px #070b10;
+}
+.iphone-screen::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: linear-gradient(125deg,#fff0 42%,#c9ddff09 48%,#fff0 55%); }
+.iphone-island { position: absolute; z-index: 2; top: 2%; left: 35%; width: 30%; height: 3.25%; border-radius: 999px; background: #030507; box-shadow: inset 0 0 0 1px #191f28; }
+.iphone-island::after { content: ""; position: absolute; right: 12%; top: 31%; width: 12%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle,#21334c,#070b10 65%); }
+.iphone-status { position: absolute; top: 2.2%; left: 8%; right: 8%; display: flex; justify-content: space-between; font-size: 3.5cqw; font-weight: 650; line-height: 1; }
+.iphone-content {
+  position: absolute; inset: 10.5% 0 4%; padding: 2cqw 6cqw; display: flex; flex-direction: column; gap: 3.5cqw;
+  animation: phone-screen 300ms var(--motion-ease) both;
+}
+@keyframes phone-screen { from { opacity: .5; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
+.iphone-app-brand { display: flex; align-items: center; gap: 2cqw; font-size: 3.1cqw; font-weight: 700; letter-spacing: .07em; color: #aac3e3; }
+.iphone-app-brand i { width: 3.4cqw; aspect-ratio: 1; border-radius: 1px; background: #65a9f5; }
+.iphone-title { font-size: 7.7cqw; line-height: 1.1; letter-spacing: -.05em; }
+.iphone-map { overflow: hidden; aspect-ratio: 1 / .95; border: 1px solid #40526c; border-radius: 3cqw; background: #101a28; }
+.iphone-map .pixel-art-grid { width: 100%; height: 100%; }
+.iphone-row,.iphone-listing,.iphone-pill { display: flex; align-items: center; gap: 2cqw; padding: 3cqw; border: 1px solid #34465c; border-radius: 3cqw; background: #1d2b3d; font-size: 4cqw; line-height: 1.2; }
+.iphone-row svg,.iphone-tabbar svg,.phone-empty svg { width: 6cqw; height: 6cqw; flex: none; }
+.iphone-pill { justify-content: center; background: #65a9f5; color: #101a28; font-weight: 700; }
+.iphone-tabbar { display: flex; justify-content: space-around; align-items: center; margin-top: auto; padding: 3cqw; border-top: 1px solid #34465c; color: #aac3e3; }
+.iphone-home-indicator { position: absolute; bottom: 1.25%; left: 36%; width: 28%; height: .65%; border-radius: 99px; background: #b7c7dc; }
+.iphone-color-preview { aspect-ratio: 1.35; border-radius: 3cqw; background: linear-gradient(130deg,#79c5ae,#65a9f5); border: 1px solid #aac3e3; }
+.iphone-palette { display: grid; grid-template-columns: repeat(6,1fr); gap: 2cqw; }
+.iphone-palette i,.iphone-listing i { display: block; aspect-ratio: 1; border-radius: 2cqw; }
+.iphone-listing i { width: 9cqw; flex: none; }
+.iphone-listing span { display: grid; gap: 1cqw; }
+.iphone-listing small { color: #a7bdd8; font-size: 3.4cqw; }
+.iphone-price { font-size: 8cqw; font-weight: 650; }
+.phone-chart { width: 100%; height: auto; }
+.phone-empty { display: flex; align-items: center; gap: 2cqw; padding: 4cqw 2cqw; font-size: 4cqw; color: #a7bdd8; }
+.hero-phone { position: absolute; z-index: 4; width: 22%; right: 3%; bottom: 5%; }
+.product-visual .visual-collection { left: 4%; top: 5%; right: auto; bottom: auto; min-width: 0; width: 35%; z-index: 2; }
+.product-visual .visual-price { left: 4%; bottom: 8%; }
+.product-visual .visual-selection { right: 5%; top: 7%; }
+
+.product-story { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: clamp(24px,5vw,80px); align-items: start; margin: clamp(48px,8vw,112px) 0; }
+.story-copy h2 { font-size: clamp(28px,4vw,48px); letter-spacing: -.045em; margin: 8px 0 18px; }
+.story-steps { display: grid; }
+.story-step { min-height: 19vh; display: flex; flex-direction: column; justify-content: center; padding: 16px 14px 16px 18px; border-left: 2px solid #8295ac42; transition: border-color 240ms, background-color 240ms; }
+.story-step.story-active { border-color: #65a9f5; background: linear-gradient(90deg,#65a9f512,transparent); }
+.story-step button { display: flex; gap: 12px; align-items: baseline; border: 0; padding: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+.story-step button span { color: #8299b5; font-size: 12px; font-variant-numeric: tabular-nums; }
+.story-step button strong { font-size: clamp(17px,2vw,24px); letter-spacing: -.025em; }
+.story-step p { margin: 6px 0 0 31px; color: var(--ph-muted,#8fa2ba); line-height: 1.5; }
+.story-visual { position: sticky; top: 86px; min-width: 0; }
+.story-visual-inner {
+  position: relative; display: grid; place-items: center; overflow: hidden; min-height: min(72vh,650px);
+  border: 1px solid #53677e55; border-radius: 22px;
+  background: radial-gradient(ellipse at 50% 40%,#293f5d 0%,#18283c 44%,#101b2a 100%);
+}
+.story-device-glow { position: absolute; inset: 12% 18%; border-radius: 50%; background: #5998df18; filter: blur(35px); pointer-events: none; }
+.story-visual .iphone-motion { width: min(55%,300px,42vh); z-index: 1; }
+.story-progress { position: absolute; z-index: 2; right: 12px; top: 50%; transform: translateY(-50%); display: grid; gap: 5px; }
+.story-progress button { padding: 0; width: 22px; height: 22px; border: 0; background: transparent; display: grid; place-items: center; cursor: pointer; }
+.story-progress button::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #7d93ae; transition: transform 200ms, background 200ms; }
+.story-progress button[aria-current="step"]::after { background: #a8d1ff; transform: scale(1.6); }
+.story-device-caption { position: absolute; bottom: 12px; color: #a8bad2; font-size: 11px; }
+@media(max-width:700px) {
+  .product-story { display: flex; flex-direction: column; gap: 12px; margin: 40px 0; }
+  .story-visual { order: -1; width: 100%; top: calc(60px + env(safe-area-inset-top,0px)); z-index: 5; }
+  .story-visual-inner { min-height: 0; height: min(40vh,310px); border-radius: 15px; }
+  .story-visual .iphone-motion { width: min(35%,calc(min(40vh,310px) * .40)); }
+  .story-device-caption { bottom: 6px; font-size: 9px; }
+  .story-step { min-height: 24vh; padding: 12px; }
+  .story-copy { width: 100%; }
+  .chart-container > .financial-plot { height: 240px; }
+  .hero-phone { width: 23%; right: 2%; bottom: 4%; }
+}
+html[data-theme="light"] body .plot-line { stroke: #2873cd !important; }
+html[data-theme="light"] body :is(.plot-horizontal,.plot-vertical,.plot-crosshair) { stroke: #71859d !important; }
+html[data-theme="light"] body .plot-fill { stroke: none !important; }
+html[data-theme="light"] body .plot-highlight { fill: #2873cd !important; stroke: #fff !important; }
+html[data-theme="light"] body .iphone-screen,html[data-theme="light"] body .iphone-screen * { color: #e9f2ff !important; }
+html[data-theme="light"] body .phone-chart path { stroke: #65a9f5 !important; }
+html[data-theme="light"] body .phone-chart line { stroke: #34465c !important; }
 @media(prefers-reduced-motion:reduce) {
-  .motion-wait,.motion-revealed {opacity:1!important;transform:none!important;animation:none!important}
+  *,*::before,*::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+  .iphone-body { transform: none !important; }
+  .plot-line { stroke-dashoffset: 0 !important; }
 }
+
+.plot-horizontal { opacity: .13; }
+.plot-vertical { opacity: .21; }
+.reading-progress { position: fixed; top: 0; left: 0; width: 100%; height: 2px; background: #65a9f5; transform: scaleX(0); transform-origin: left center; pointer-events: none; z-index: 20; }
+.map-selection-outline { position: absolute; z-index: 1; pointer-events: none; border: 1.5px solid #a9c9f5; box-shadow: 0 0 5px #65a9f55c; animation: map-select 240ms var(--motion-ease) both; }
+@keyframes map-select { from { opacity: .3; box-shadow: 0 0 9px #65a9f599; } to { opacity: 1; box-shadow: 0 0 3px #65a9f533; } }
+.iphone-body { transition: transform var(--motion-card) var(--motion-ease), box-shadow var(--motion-card) var(--motion-ease); }
+@media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
+  .iphone-motion:hover .iphone-body { transform: rotateX(var(--tilt-x)) rotateY(var(--tilt-y)) scale(1.02); box-shadow: 0 26px 48px #0008, 0 3px 8px #0008, inset 0 0 0 1px #e1e6eb80; }
+}
+:where(button,.button,.product-primary,.product-secondary):not(:disabled):active { transform: scale(.98); }
+:where(button,.button):disabled { opacity: .65; }
+:where(.timeframe-tabs button,.product-periods button,.product-periods button[aria-pressed],.theme-switch-menu button) { transition: background-color var(--motion-fast),color var(--motion-fast),border-color var(--motion-fast); }
+:where(.product-empty,.analytics-empty):has(+ [aria-busy="true"]), [aria-busy="true"] { transition: opacity var(--motion-fast); }
+:where(.product-empty,.analytics-empty,.portfolio-loading) { background-image: linear-gradient(110deg,transparent 35%,#9fb5cf0a 48%,transparent 62%); background-size: 220% 100%; animation: placeholder-shimmer 1.2s ease-out 1; }
+@keyframes placeholder-shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+.story-visual-inner::before { content: ""; position: absolute; top: 0; left: 0; height: 2px; width: 100%; transform: scaleX(var(--story-progress,0)); transform-origin: left; background: #65a9f5; }
+@media(prefers-reduced-motion:reduce) {
+  .reading-progress { display: none; }
+  .map-selection-outline,.motion-revealed,.iphone-content,.plot-line,.plot-fill { animation: none !important; }
+}
+
+@media (hover:hover) and (pointer:fine) {
+  .listing-ad-card, .product-map-art { transition: transform var(--motion-card) var(--motion-ease), border-color var(--motion-card), box-shadow var(--motion-card); }
+  .listing-ad-card:hover, .product-map-art:hover { transform: translateY(-2px) scale(1.02); border-color: #65a9f578; box-shadow: 0 12px 30px #0003; }
+  .listing-ad-preview { transform: perspective(600px) rotateX(var(--listing-tilt-x,0deg)) rotateY(var(--listing-tilt-y,0deg)); transition: transform 180ms var(--motion-ease); }
+}
+.product-steps article.motion-revealed:nth-child(2) { animation-delay: 45ms; }
+.product-steps article.motion-revealed:nth-child(3) { animation-delay: 90ms; }
+.product-steps article.motion-revealed:nth-child(4) { animation-delay: 135ms; }
+.product-map-art.motion-revealed { animation: map-art-reveal 500ms var(--motion-ease) both; }
+@keyframes map-art-reveal { from { opacity: .7; clip-path: inset(0 8% 0 0 round 14px); } to { opacity: 1; clip-path: inset(0 0 0 0 round 14px); } }
+.story-device-glow { filter: none; background: radial-gradient(ellipse,#5998df28,transparent 70%); transform: translateY(calc((var(--story-progress,0) - .5) * 12px)); }
+input[type=checkbox],input[type=range] { accent-color: #65a9f5; }
+button[aria-busy=true] { cursor: progress; }
+button[aria-busy=true]::after { content: ""; display: inline-block; width: 12px; height: 12px; margin-left: 6px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: busy-spin 800ms linear infinite; }
+@keyframes busy-spin { to { transform: rotate(360deg); } }
+@media(prefers-reduced-motion:reduce) {
+  .story-device-glow { transform: none; }
+  .product-map-art.motion-revealed { animation: none; }
+  button[aria-busy=true]::after { animation: none; }
+}
+
+.plot-previous { stroke: var(--motion-blue); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
+html[data-theme="light"] body .plot-previous { stroke: #2873cd !important; }
+
+.chart-placeholder { display: grid; gap: 12px; min-height: 150px; padding: 18px 0; color: var(--secondary,#8fa2ba); font-size: 13px; }
+.chart-placeholder > div { display: grid; align-content: space-around; min-height: 100px; }
+.chart-placeholder i { height: 1px; background: linear-gradient(90deg,#8196af25,#8196af55,#8196af25); background-size: 200% 100%; animation: placeholder-shimmer 1.2s ease-out 1; }

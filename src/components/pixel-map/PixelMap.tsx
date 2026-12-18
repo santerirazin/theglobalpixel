@@ -44,7 +44,7 @@ export default function PixelMap() {
   const [searchValue, setSearchValue] = useState("");
   const [mapError, setMapError] = useState("");
   const [colorBusy, setColorBusy] = useState(false);
-
+  const [themeRevision, setThemeRevision] = useState(0);
   const [purchaseRevision, setPurchaseRevision] = useState(0);
   const [purchaseNotice, setPurchaseNotice] = useState("");
   const [bulkBusy, setBulkBusy] = useState(false);
@@ -121,7 +121,11 @@ export default function PixelMap() {
     setCamera({ zoom: targetZoom, panX: (WORLD / 2 - point.x - 0.5) * targetScale, panY: (WORLD / 2 - point.y - 0.5) * targetScale });
   }, [baseScale, dimensions]);
 
-
+  useEffect(() => {
+    const observer = new MutationObserver(() => setThemeRevision((value) => value + 1));
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current; const ctx = canvas?.getContext("2d");
@@ -129,10 +133,10 @@ export default function PixelMap() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.round(dimensions.width * dpr); canvas.height = Math.round(dimensions.height * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, dimensions.width, dimensions.height);
-    ctx.fillStyle = "#11141b";
+    ctx.fillStyle = document.documentElement.dataset.theme === "light" ? "#e8edf4" : "#0a0d12";
     ctx.fillRect(0, 0, dimensions.width, dimensions.height);
     const { x: originX, y: originY } = origin;
-    ctx.fillStyle = "#171b24";
+    ctx.fillStyle = document.documentElement.dataset.theme === "light" ? "#f6f8fb" : "#111924";
     ctx.fillRect(originX, originY, WORLD * scale, WORLD * scale);
 
     // At overview zoom one database pixel is sub-pixel sized. Draw a small
@@ -141,12 +145,12 @@ export default function PixelMap() {
       for (const pixel of visiblePixels.values()) {
         const x = originX + pixel.x * scale; const y = originY + pixel.y * scale;
         if (x + scale < 0 || y + scale < 0 || x > dimensions.width || y > dimensions.height) continue;
-        ctx.fillStyle = pixel.status === "listed" ? "#6d91bb" : "#485f7b";
+        ctx.fillStyle = pixel.color || DEFAULT_COLOR;
         ctx.globalAlpha = pixel.status === "listed" ? 0.96 : 0.9;
         ctx.fillRect(x, y, Math.max(scale, 1), Math.max(scale, 1));
         ctx.globalAlpha = 1;
         if (scale >= 4) {
-          ctx.strokeStyle = "rgba(4,8,14,.32)";
+          ctx.strokeStyle = document.documentElement.dataset.theme === "light" ? "rgba(35,51,74,.23)" : "rgba(4,8,14,.32)";
           ctx.lineWidth = Math.min(0.7, scale * 0.08); ctx.strokeRect(x, y, scale, scale);
         }
         if (pixel.status === "listed" && scale >= 3) {
@@ -157,7 +161,7 @@ export default function PixelMap() {
 
     const gridStep = scale >= 0.3 ? 10 : 100;
     const gridAlpha = scale >= 0.3 ? Math.min(0.2, 0.055 + scale * 0.012) : 0.12;
-    ctx.strokeStyle = `rgba(208,222,244,${gridAlpha})`;
+    ctx.strokeStyle = document.documentElement.dataset.theme === "light" ? `rgba(44,63,89,${gridAlpha})` : `rgba(208,222,244,${gridAlpha})`;
     ctx.lineWidth = 1; ctx.beginPath();
     const startX = Math.max(0, Math.floor(-originX / scale / gridStep) * gridStep);
     const endX = Math.min(WORLD, Math.ceil((dimensions.width - originX) / scale / gridStep) * gridStep);
@@ -166,7 +170,7 @@ export default function PixelMap() {
     for (let x = startX; x <= endX; x += gridStep) { const screenX = Math.round(originX + x * scale) + 0.5; ctx.moveTo(screenX, Math.max(0, originY)); ctx.lineTo(screenX, Math.min(dimensions.height, originY + WORLD * scale)); }
     for (let y = startY; y <= endY; y += gridStep) { const screenY = Math.round(originY + y * scale) + 0.5; ctx.moveTo(Math.max(0, originX), screenY); ctx.lineTo(Math.min(dimensions.width, originX + WORLD * scale), screenY); }
     ctx.stroke();
-    ctx.strokeStyle = "rgba(170,200,242,.5)"; ctx.lineWidth = 1;
+    ctx.strokeStyle = document.documentElement.dataset.theme === "light" ? "rgba(62,94,137,.5)" : "rgba(170,200,242,.5)"; ctx.lineWidth = 1;
     ctx.strokeRect(Math.round(originX) + 0.5, Math.round(originY) + 0.5, Math.round(WORLD * scale), Math.round(WORLD * scale));
 
     for (const id of selectedIds) {
@@ -188,7 +192,7 @@ export default function PixelMap() {
       ctx.fillStyle = "rgba(169,201,245,.08)"; ctx.fillRect(x, y, w, h);
       ctx.strokeStyle = "#A9C9F5"; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.5; ctx.strokeRect(x, y, w, h); ctx.setLineDash([]);
     }
-  }, [camera, dimensions, origin, scale, selected, selectedIds, hovered, selectionRect, visiblePixels]);
+  }, [camera, dimensions, origin, scale, selected, selectedIds, hovered, selectionRect, visiblePixels, themeRevision]);
 
   const zoomAt = useCallback((factor: number, anchor?: Point) => {
     setCamera((current) => {
@@ -408,11 +412,11 @@ export default function PixelMap() {
   const statusLabel = selected && pixelLoading ? "Loading…" : selected && !pixelRecord ? isSupabaseConfigured() ? "Unavailable" : "Connect Supabase" : pixelRecord?.status === "owned" ? "Owned" : pixelRecord?.status === "listed" ? "Listed" : "Open";
 
   return <div className="explore-shell">
-    <header className="explore-header"><div><h1>Asset Explorer</h1><p>Inspect pixel ownership, availability and current listings across the map.</p></div><div className="universe-count"><strong className="financial-data">1,000,000</strong><span>unique coordinates</span></div></header>
+    <header className="explore-header"><div><h1>Explore the universe</h1><p>Inspect pixel ownership, availability and current listings across the map.</p></div><div className="universe-count"><strong className="financial-data">1,000,000</strong><span>unique coordinates</span></div></header>
     <form className="map-search" onSubmit={searchPixel}><Search size={15} /><input value={searchValue} onChange={(event) => setSearchValue(event.target.value)} aria-label="Find pixel by ID or coordinates" placeholder="Pixel ID or X, Y coordinates" /><button type="submit">Find</button></form>
     {mapError && <p className="market-notice error map-error" role="status">{mapError}</p>}
     <section className="explore-layout" aria-label="Interactive pixel map">
-      <div className="map-frame"><div className="canvas-label"><ScanSearch size={15} /> ASSET EXPLORER <span>1000 × 1000</span><select aria-label="Map visualization filter" value={mapFilter} onChange={(event) => setMapFilter(event.target.value as MapFilter)}>{FILTERS.map((filter) => <option value={filter.value} key={filter.value}>{filter.label}</option>)}</select></div>
+      <div className="map-frame"><div className="canvas-label"><ScanSearch size={15} /> PIXEL UNIVERSE <span>1000 × 1000</span><select aria-label="Map visualization filter" value={mapFilter} onChange={(event) => setMapFilter(event.target.value as MapFilter)}>{FILTERS.map((filter) => <option value={filter.value} key={filter.value}>{filter.label}</option>)}</select></div>
         <div className="canvas-wrap"><canvas ref={canvasRef} aria-label="Interactive map. Drag to pan, pinch or scroll to zoom, and select coordinates. Tap pixels to select several for purchase, or enable area selection." className={isDragging ? "dragging" : ""} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp} onPointerLeave={() => { if (!pointerRef.current) { setHovered(null); setHoverScreen(null); } }} />
           {scale >= 3 && selectedIds.map(id => {
             const left = origin.x + ((id - 1) % WORLD) * scale;
