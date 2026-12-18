@@ -1,20 +1,19 @@
 import type { Metadata } from "next";
 import "./globals.css";
-import "./product-home.css";
 import "./motion.css";
+import "./finance.css";
 import MotionProvider from "@/components/motion/MotionProvider";
-import { ThemeProvider } from "@/components/theme/ThemeProvider";
 import PlatformExperience from "@/components/platform/PlatformExperience";
 
 export const metadata: Metadata = {
-  title: "The Global Pixel — Own and Trade One Million Pixels",
-  description: "Own a unique coordinate in a finite digital pixel market. Explore, color, list, and track real resale activity.",
+  title: "The Global Pixel — TGP Market",
+  description: "Explore TGP pricing, market activity and digital asset ownership in a demo marketplace.",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body><ThemeProvider><MotionProvider><PlatformExperience>{children}</PlatformExperience></MotionProvider></ThemeProvider></body>
+      <body><MotionProvider><PlatformExperience>{children}</PlatformExperience></MotionProvider></body>
     </html>
   );
 }

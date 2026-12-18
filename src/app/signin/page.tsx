@@ -1,7 +1,6 @@
-import WelcomePage from "@/app/welcome/page";
-
-export const metadata = { title: "Welcome — The Global Pixel" };
-
+import { Suspense } from "react";
+import AuthForm from "@/components/auth/AuthForm";
+export const metadata = { title:"Sign in — The Global Pixel" };
 export default function SignInPage() {
-  return <WelcomePage />;
+  return <main className="auth-page"><Suspense><AuthForm/></Suspense></main>;
 }

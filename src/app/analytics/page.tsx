@@ -1,85 +1,34 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import FinancialPlot from "@/components/charts/FinancialPlot";
-import ChartPlaceholder from "@/components/charts/ChartPlaceholder";
-import SalesChart from "@/components/charts/SalesChart";
-import { TrendBadge } from "@/components/charts/TrendBadge";
-import { createClient } from "@/lib/supabase/client";
-import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { useMemo } from "react";
+import MarketChart from "@/components/markets/MarketChart";
+import ActivityChart from "@/components/markets/ActivityChart";
+import { useMarketTape } from "@/components/markets/useMarketTape";
+import { useMarketOverview } from "@/components/markets/useMarketOverview";
 
-type Period = "24H" | "7D" | "30D" | "90D" | "1Y" | "ALL";
-type Point = { period: string; average_price_cents: number; trade_count: number; volume_cents: number };
-type Bin = { bucket: number; lowest_price_cents: number; highest_price_cents: number; trade_count: number; volume_cents: number };
-type Summary = { completed_trades: number; total_volume_cents: number; average_sale_cents: number | null; latest_sale_cents: number | null; active_listings: number; lowest_asking_cents: number | null };
-const periods: { value: Period; range: number | null; bucket: string }[] = [
-  { value: "24H", range: 24 * 60 * 60 * 1000, bucket: "hour" }, { value: "7D", range: 7 * 86400000, bucket: "day" },
-  { value: "30D", range: 30 * 86400000, bucket: "day" }, { value: "90D", range: 90 * 86400000, bucket: "week" },
-  { value: "1Y", range: 365 * 86400000, bucket: "month" }, { value: "ALL", range: null, bucket: "month" },
-];
-const usd = (cents: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
-
+const money=(n:number|null|undefined)=>n==null?"—":new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(n/100);
 export default function AnalyticsPage() {
-
-  const [period, setPeriod] = useState<Period>("30D");
-  const [rows, setRows] = useState<Point[]>([]);
-  const [bins, setBins] = useState<Bin[]>([]);
-  const [summary, setSummary] = useState<Summary | null>(null);
-  const [latestAt, setLatestAt] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    let active = true;
-    async function load() {
-      setLoading(true); setError("");
-      if (!isSupabaseConfigured()) { setError("Connect Supabase and apply the market analytics migration to view verified analytics."); setLoading(false); return; }
-      const selected = periods.find((item) => item.value === period)!;
-      const since = selected.range ? new Date(Date.now() - selected.range).toISOString() : null;
-      const supabase = createClient();
-      const [chartResult, distributionResult, summaryResult, latestResult] = await Promise.all([
-        supabase.rpc("get_market_analytics", { p_since: since, p_bucket: selected.bucket }),
-        supabase.rpc("get_market_price_distribution", { p_since: since }),
-        supabase.rpc("market_summary"),
-        supabase.from("public_market_activity").select("created_at").order("created_at", { ascending: false }).limit(1),
-      ]);
-      if (!active) return;
-      const problem = chartResult.error ?? distributionResult.error ?? summaryResult.error ?? latestResult.error;
-      if (problem) setError(problem.message);
-      else { setRows(chartResult.data ?? []); setBins(distributionResult.data ?? []); setSummary(summaryResult.data?.[0] ?? null); setLatestAt(latestResult.data?.[0]?.created_at ?? null); }
-      setLoading(false);
-    }
-    void load(); return () => { active = false; };
-  }, [period]);
-
-  const values = useMemo(() => rows.map((row) => Number(row.average_price_cents)), [rows]);
-  const chart = useMemo(() => {
-    const w = 900, h = 300, pad = 32;
-    if (!values.length) return { points: "", dots: [] as { x: number; y: number; row: Point }[], guides: [] as number[] };
-    const low = Math.min(...values), high = Math.max(...values), span = high - low || Math.max(high * .05, 100);
-    const dots = rows.map((row, index) => ({ x: pad + index * (w - pad * 2) / Math.max(1, rows.length - 1), y: h - pad - (values[index] - low) / span * (h - pad * 2), row }));
-    return { points: dots.length === 1 ? `32,${dots[0].y} 868,${dots[0].y}` : dots.map(({ x, y }) => `${x},${y}`).join(" "), dots, guides: [0, 1, 2, 3].map((n) => low + span * n / 3) };
-  }, [rows, values]);
-  const change = values.length >= 2 && values[0] > 0 ? (values.at(-1)! - values[0]) / values[0] * 100 : null;
-  const noData = !loading && rows.length === 0;
-
-  return <main className="analytics-workspace"><div className="page-heading"><div><div className="section-label">VERIFIED TRADE DATA <span className="label-rule" /></div><h1>Statistics</h1><p>Historical prices, volume, and trade counts calculated from completed transactions.</p></div><div className="analytics-currency">USD · executed sales</div></div>
-    {error && <p className="market-notice error" role="alert">{error}</p>}
-    <div className="analytics-kpis"><article><span>Average executed sale · selected period</span><strong className="financial-data">{values.length ? usd(Math.round(values.at(-1)!)) : "—"}</strong><small>Last available bucket average</small></article><article><span>Latest executed sale</span><strong className="financial-data">{summary?.latest_sale_cents == null ? "—" : usd(summary.latest_sale_cents)}</strong><small>{latestAt ? new Date(latestAt).toLocaleString("en-US") : "No recorded sale"}</small></article><article><span>Price change · period</span><strong className="financial-data">{change === null ? "—" : `${change > 0 ? "+" : ""}${change.toFixed(2)}%`}</strong><small>{change === null ? "Requires two periods with recorded sales" : "First bucket average to latest bucket average"}</small></article><article><span>Completed trades · all time</span><strong className="financial-data">{summary?.completed_trades ?? 0}</strong><small>Verified transactions only</small></article></div>
-    <section className="analytics-panel"><header className="analytics-panel-heading"><div><h2>Average executed sale price</h2><div className="chart-trend"><TrendBadge kind="price" first={values.length ? values[0] : null} last={values.length ? values.at(-1) : null}/></div><p>Actual trades grouped by transaction timestamp. Active listings are excluded.</p></div><div className="timeframe-tabs" role="group" aria-label="Chart timeframe">{periods.map((option) => <button key={option.value} className={period === option.value ? "active" : ""} aria-pressed={period === option.value} onClick={() => setPeriod(option.value)}>{option.value}</button>)}</div></header>
-      {loading ? <ChartPlaceholder label="Loading verified history"/> : noData ?
-        <div className="analytics-empty"><strong>Not enough historical trading data yet.</strong><span>Charts appear after completed pixel sales are recorded.</span></div> :
-        <div className="chart-container">
-          <div className="chart-y-labels">{chart.guides.slice().reverse().map((value,index) => <span key={index}>{usd(Math.round(value))}</span>)}</div>
-          <FinancialPlot width={900} height={300} label={`Historical average pixel sale price for ${period}`} points={chart.dots.map(p => ({
-            x:p.x, y:p.y, label:new Date(p.row.period).toLocaleString("en-US"),
-            value:usd(Number(p.row.average_price_cents)), detail:`${p.row.trade_count} sales`,
-          }))}/>
-          <div className="chart-x-labels"><span>{new Date(rows[0].period).toLocaleDateString("en-US")}</span><span>{new Date(rows.at(-1)!.period).toLocaleDateString("en-US")}</span></div>
-        </div>}
+  const {trades,status}=useMarketTape();
+  const {summary,averageAsk}=useMarketOverview();
+  const bins=useMemo(()=>{
+    if (!trades.length) return [];
+    const prices=trades.map(t=>t.price_cents), low=Math.min(...prices), high=Math.max(...prices);
+    const count=Array.from({length:10},()=>0);
+    for (const price of prices) count[Math.min(9,Math.floor((price-low)/Math.max(1,high-low)*10))]++;
+    return count.map((n,i)=>({count:n,low:low+(high-low)*i/10,high:low+(high-low)*(i+1)/10})).filter(b=>b.count>0);
+  },[trades]);
+  const metrics=[["Lowest active ask",money(summary?.lowest_asking_cents)],["Average active ask",money(averageAsk)],
+    ["Latest executed sale",money(summary?.latest_sale_cents)],["Average executed sale",money(summary?.average_sale_cents)],
+    ["Completed volume",money(summary?.total_volume_cents)],["Completed trades",summary?.completed_trades?.toLocaleString("en-US")??"—"]];
+  return <main className="finance-container finance-page">
+    <header className="finance-page-head"><span className="finance-kicker">MARKET INTELLIGENCE</span><h1>TGP Analytics</h1><p>Executed prices, transaction volume and active asking prices.</p></header>
+    <div className="finance-metrics">{metrics.map(([label,value])=><article key={label}><span>{label}</span><strong>{value}</strong><small>Demo credits · market data</small></article>)}</div>
+    <MarketChart trades={trades} status={status}/>
+    <div className="finance-chart-grid"><ActivityChart trades={trades} status={status} metric="volume"/><ActivityChart trades={trades} status={status} metric="count"/></div>
+    <section className="market-chart"><span className="finance-kicker">COMPLETED TRADES</span><h2>Price distribution</h2>
+      {bins.length ? <div className="finance-distribution">{bins.map((b,i)=><div key={i}><span>{money(Math.round(b.low))} – {money(Math.round(b.high))}</span><i><b style={{width:`${b.count/Math.max(...bins.map(x=>x.count))*100}%`}}/></i><strong>{b.count}</strong></div>)}</div> :
+      <div className="terminal-empty"><strong>{status==="unavailable"?"History unavailable":"No completed trades yet"}</strong><span>Distribution appears after completed transactions.</span></div>}
     </section>
-    <SalesChart /><div className="analytics-lower-grid">
-      <section className="analytics-panel"><header className="analytics-panel-heading"><div><h2>Executed sale price distribution</h2><p>Ten equal-width price ranges based on actual sales.</p></div></header>{noData ? <div className="analytics-empty compact">Not enough historical trading data yet.</div> : <div className="distribution-list">{bins.map((bin) => <div className="distribution-row" key={bin.bucket}><span>{bin.lowest_price_cents === bin.highest_price_cents ? usd(bin.lowest_price_cents) : `${usd(bin.lowest_price_cents)}–${usd(bin.highest_price_cents)}`}</span><i><b style={{ width: `${bin.trade_count / Math.max(...bins.map((entry) => entry.trade_count)) * 100}%` }} /></i><strong>{bin.trade_count}</strong></div>)}</div>}</section></div>
-    <p className="analytics-methodology">Methodology: averages are arithmetic means of completed trade prices in each displayed time bucket; trading volume is the sum of those same transaction prices; trade counts exclude cancelled listings because listings are not transactions. Price change compares the first and last bucket averages when both exist. Active asks are shown separately in Marketplace. These statistics are historical descriptions, not an estimate of current value or guaranteed proceeds.</p>
+    <p className="finance-disclaimer">Asking prices are active offers. Executed prices come from completed demo trades. Portfolio purchase cost is historical spending and does not guarantee resale value.</p>
   </main>;
 }

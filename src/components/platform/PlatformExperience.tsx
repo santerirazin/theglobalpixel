@@ -2,14 +2,14 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
-import PlatformNavigation from "@/components/navigation/PlatformNavigation";
-import PublicNavigation from "@/components/product-home/PublicNavigation";
+import FinancialNavigation from "@/components/navigation/FinancialNavigation";
 import ProductHomepage from "@/components/product-home/ProductHomepage";
 
-const accountPages = ["/account-access", "/reset-password", "/auth/callback"];
-const publicRoutes = ["/", "/explore", "/marketplace", "/statistics", "/analytics", "/about", "/help", "/policies", "/contact"];
+const accountPages = ["/account-access", "/signin", "/reset-password", "/auth/callback"];
+const publicRoutes = ["/", "/explore", "/marketplace", "/statistics", "/analytics", "/activity", "/about", "/help", "/policies", "/contact"];
 
 export default function PlatformExperience({ children }: { children: ReactNode }) {
   const pathname = (usePathname() ?? "/").replace(/\/$/, "") || "/";
@@ -24,9 +24,10 @@ export default function PlatformExperience({ children }: { children: ReactNode }
     void db.auth.getSession().then(({ data }) => { if (active) setSignedIn(Boolean(data.session)); }).catch(() => {});
     return () => { active = false; subscription.unsubscribe(); };
   }, []);
-  if (accountPages.includes(pathname)) return <div className="public-content">{children}</div>;
-  if (pathname === "/welcome" || pathname === "/signin") return <><PublicNavigation/><ProductHomepage/></>;
-  if (signedIn) return <><PlatformNavigation /><div key={pathname} className="platform-content page-enter">{children}</div></>;
+  if (accountPages.includes(pathname)) return <><FinancialNavigation signedIn={signedIn}/><div className="public-content finance-shell">{children}</div></>;
+  if (pathname === "/welcome") return <><FinancialNavigation signedIn={signedIn}/><ProductHomepage/></>;
+  if (signedIn) return <><FinancialNavigation signedIn/><div key={pathname} className="finance-shell page-enter">{children}</div></>;
+  if (["/portfolio","/collection","/profile","/settings"].includes(pathname)) return <><FinancialNavigation signedIn={false}/><main className="finance-container finance-page"><div className="terminal-empty"><strong>Sign in to view your account</strong><span>Your portfolio and settings are available after signing in.</span><Link className="finance-primary" href="/account-access">Sign in</Link></div></main></>;
   const isPublic = publicRoutes.includes(pathname) || pathname.startsWith("/policies/");
-  return <><PublicNavigation/>{isPublic ? <div key={pathname} className="platform-content public-platform-content page-enter">{children}</div> : <ProductHomepage/>}</>;
+  return <><FinancialNavigation signedIn={false}/>{isPublic ? <div key={pathname} className="finance-shell page-enter">{children}</div> : <ProductHomepage/>}</>;
 }

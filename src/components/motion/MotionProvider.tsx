@@ -2,7 +2,7 @@
 
 import { useEffect, type ReactNode } from "react";
 
-const revealTargets = ".market-section,.analytics-panel,.portfolio-metrics article,.owned-pixel,.product-section,.product-metrics article,.product-steps article,.product-listings article,.product-map-art,.settings-card,.about-card,.help-faq section";
+const revealTargets = ".market-section,.analytics-panel,.portfolio-metrics article,.owned-pixel,.settings-card,.market-chart";
 export default function MotionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");

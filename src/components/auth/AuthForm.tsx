@@ -77,7 +77,7 @@ export default function AuthForm() {
 
   return (
     <section className="auth-card">
-      <div className="auth-card-head"><span className="auth-eyebrow">THE GLOBAL PIXEL</span><h1>{title}</h1><p>{mode === "signup" ? "Create a profile to begin your collection." : mode === "recovery" ? "We’ll send you a secure password reset link." : "Sign in to manage your digital collection."}</p></div>
+      <div className="auth-card-head"><span className="auth-eyebrow">THE GLOBAL PIXEL</span><h1>{title}</h1><p>{mode === "signup" ? "Create an account to access the demo marketplace." : mode === "recovery" ? "We’ll send you a secure password reset link." : "Sign in to view your portfolio and trade demo assets."}</p></div>
       <form className="auth-form" onSubmit={submit}>
         {mode === "signup" && <label>Public username<input autoComplete="username" minLength={3} maxLength={24} pattern="[A-Za-z0-9_]{3,24}" required value={username} onChange={(event) => setUsername(event.target.value)} placeholder="pixelcollector" /></label>}
         <label>Email address<input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" /></label>
