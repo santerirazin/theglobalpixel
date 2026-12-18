@@ -23,13 +23,13 @@ export default function AboutPage() {
 
         <section className="about-cards">
           <article className="about-card"><div><Layers3 /></div><h2>Acquire pixel assets</h2><p>Each pixel is a unique digital asset with a permanent coordinate and ownership record. Users can buy available pixels or purchase active resale offers.</p><Link href="/marketplace">View the marketplace <ArrowUpRight size={14} /></Link></article>
-          <article className="about-card"><div><TrendingUp /></div><h2>Seek potential returns</h2><p>An owner may list a pixel for more than its purchase cost. If another user completes that purchase, the seller may earn a profit after applicable fees.</p><Link href="/markets">Review market activity <ArrowUpRight size={14} /></Link></article>
+          <article className="about-card"><div><TrendingUp /></div><h2>Seek potential returns</h2><p>An owner may list a pixel for more than its purchase cost. If another user completes that purchase, the seller may earn a profit after applicable fees.</p><Link href="/analytics">Review market activity <ArrowUpRight size={14} /></Link></article>
           <article className="about-card"><div><ShieldCheck /></div><h2>Understand the risks</h2><p>Demand, resale value, timing, and profit are uncertain. Listings may never sell, and there is no promise that a pixel will appreciate or find a buyer.</p><Link href="/policies/risk-disclosure">Read the risk disclosure <ArrowUpRight size={14} /></Link></article>
         </section>
 
         <section className="about-market">
           <div><span className="market-overline">HOW THE MARKET WORKS</span><h2>Buy, hold, and resell.</h2>
-            <p>There are one million distinct pixels. Members can acquire pixels, then offer them individually or in adjacent bundles at a chosen asking price. A potential return exists only if a completed resale brings in more than the original cost and fees.</p>
+            <p>There are one million distinct pixels. Members can acquire pixels and offer each one for sale at a chosen asking price. A potential return exists only if a completed resale brings in more than the original cost and fees.</p>
             <p>The current marketplace is a demonstration: trades use test credits with no cash value, and credits cannot be deposited or withdrawn. Demo activity does not represent real-world investment performance or establish a real monetary value for pixels.</p>
             <Link className="button" href="/marketplace">Explore pixel listings <ArrowRight size={15} /></Link>
           </div>

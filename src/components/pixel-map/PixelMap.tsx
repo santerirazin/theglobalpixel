@@ -48,6 +48,12 @@ export default function PixelMap() {
   const [purchaseRevision, setPurchaseRevision] = useState(0);
   const [purchaseNotice, setPurchaseNotice] = useState("");
   const [bulkBusy, setBulkBusy] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [selectionPrices, setSelectionPrices] = useState<PixelRecord[] | null>(null);
+  const [selectionError, setSelectionError] = useState("");
+  const priceCache = useRef(new Map<number, PixelRecord>());
+
+  useEffect(() => { priceCache.current.clear(); }, [purchaseRevision]);
 
   const baseScale = Math.min(dimensions.width, dimensions.height) * 0.88 / WORLD;
   const scale = baseScale * camera.zoom;
@@ -57,6 +63,42 @@ export default function PixelMap() {
   }), [baseScale, camera.panX, camera.panY, camera.zoom, dimensions]);
   const pixelId = selected ? selected.y * WORLD + selected.x + 1 : hovered ? hovered.y * WORLD + hovered.x + 1 : null;
   const selectionCount = selectedIds.length;
+
+  useEffect(() => {
+    let active = true;
+    setSelectionPrices(null);
+    setSelectionError("");
+    if (!selectedIds.length || !isSupabaseConfigured()) return;
+    async function loadPrices() {
+      const db = createClient();
+      const rows: PixelRecord[] = [];
+      const missing = selectedIds.filter(id => !priceCache.current.has(id));
+      for (let i = 0; i < missing.length; i += 10) {
+        const batch = missing.slice(i, i + 10);
+        const results = await Promise.all(batch.map(id => db.rpc("get_pixel_detail", { p_pixel_id: id })));
+        if (!active) return;
+        for (let j = 0; j < results.length; j++) {
+          const result = results[j];
+          if (result.error || !result.data?.[0]) { setSelectionError("Could not load selection prices. Select again to retry."); return; }
+          priceCache.current.set(batch[j], result.data[0] as PixelRecord);
+        }
+      }
+      for (const id of selectedIds) {
+        const row = priceCache.current.get(id);
+        if (!row) return;
+        rows.push(row);
+      }
+      if (active) setSelectionPrices(rows);
+    }
+    void loadPrices();
+    return () => { active = false; };
+  }, [selectedIds, purchaseRevision]);
+
+  const selectionTotal = selectionPrices && selectionPrices.length === selectedIds.length
+    ? selectionPrices.reduce((sum, p) => sum + (p.status === "available" ? p.primary_price_cents ?? 0 : p.status === "listed" ? p.asking_price_cents ?? 0 : 0), 0)
+    : null;
+  const selectionBuyable = Boolean(selectionPrices?.length === selectedIds.length && selectionPrices?.every(p =>
+    (p.status === "available" && p.primary_price_cents != null) || (p.status === "listed" && !p.is_mine && p.asking_price_cents != null)));
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -191,7 +233,6 @@ export default function PixelMap() {
         const { data: pixels, error } = await supabase.rpc("get_map_pixels", { p_min_x: startX, p_max_x: endX, p_min_y: startY, p_max_y: endY, p_filter: mapFilter });
         if (controller.signal.aborted) return;
         if (error) { setMapError(error.message); return; }
-        setMapError("");
         setVisiblePixels(new Map((pixels ?? []).map((pixel) => [pixel.id, pixel])));
       }
       void loadVisible().catch((error: unknown) => { if (!controller.signal.aborted) setMapError(error instanceof Error ? error.message : "Map data could not be loaded."); });
@@ -239,11 +280,11 @@ export default function PixelMap() {
       const point = pointFromScreen(localPoint(event));
       if (validPoint(point)) {
         const id = point.y * WORLD + point.x + 1;
-        setSelected(point); setPixelRecord(null); setMapError("");
-        setSelectedIds((ids) => {
-          if (ids.includes(id)) return ids.length > 1 ? ids.filter((entry) => entry !== id) : ids;
-          return ids.length < 100 ? [...ids, id] : ids;
-        });
+        const nextIds = selectedIds.includes(id) ? selectedIds.filter(entry => entry !== id) : selectedIds.length < 100 ? [...selectedIds, id] : selectedIds;
+        const last = nextIds.at(-1);
+        setSelectedIds(nextIds);
+        setSelected(last == null ? null : { x: (last - 1) % WORLD, y: Math.floor((last - 1) / WORLD) });
+        setPixelRecord(null); setMapError(""); setPurchaseNotice("");
         setSelectionRect(null);
       }
     } else if (start?.moved && selectionMode && selectionRect) {
@@ -322,12 +363,26 @@ export default function PixelMap() {
   }
 
   async function buySelection() {
-    if (selectedIds.length < 2 || !isSupabaseConfigured()) return;
+    if (!selectedIds.length || !selectionBuyable || !isSupabaseConfigured()) return;
     setBulkBusy(true); setPurchaseNotice(""); setMapError("");
-    const { data, error } = await createClient().rpc("purchase_pixels", { p_pixel_ids: selectedIds, p_idempotency_key: crypto.randomUUID() });
-    setBulkBusy(false);
-    if (error) { setMapError(error.message); return; }
-    setPurchaseNotice(`${data} pixels purchased with demo credits.`); setPurchaseRevision((revision) => revision + 1);
+    const db = createClient();
+    const completed: number[] = [];
+    try {
+      for (const id of selectedIds) {
+        const { error } = await db.rpc("purchase_pixel", { p_pixel_id: id, p_idempotency_key: crypto.randomUUID() });
+        if (error) throw new Error(error.message);
+        completed.push(id);
+      }
+      setPurchaseNotice(`${completed.length} pixels purchased with demo credits.`);
+    } catch (error) {
+      setMapError(`Purchased ${completed.length} of ${selectedIds.length}. ${error instanceof Error ? error.message : "Purchase failed."}`);
+    } finally {
+      const remaining = selectedIds.filter(id => !completed.includes(id));
+      setSelectedIds(remaining);
+      setSelected(remaining.length ? { x: (remaining[0]-1) % WORLD, y: Math.floor((remaining[0]-1) / WORLD) } : null);
+      setBulkBusy(false);
+      setPurchaseRevision(revision => revision + 1);
+    }
   }
 
   const tooltipPixel = hovered ? visiblePixels.get(hovered.y * WORLD + hovered.x + 1) : null;
@@ -347,11 +402,11 @@ export default function PixelMap() {
         </div>
         <div className="map-controls"><span className="map-hint">{selectionMode ? "Drag a rectangle to select · up to 100 pixels" : "Drag to move · Tap pixels to add to your selection · Pinch to zoom"}</span><span className="map-hint">Grid guides every {scale >= 0.3 ? "10" : "100"} pixels</span></div>
       </div>
-      <aside className="pixel-panel" aria-live="polite"><div className="panel-top"><span>PIXEL DETAILS</span>{selected && <><span className={`available-dot ${pixelRecord?.status === "owned" ? "owned" : ""}`} />{statusLabel.toUpperCase()}</>}</div>
+      <aside className={`pixel-panel ${detailsOpen ? "details-open" : ""}`} aria-live="polite"><div className="panel-top"><span>PIXEL DETAILS</span>{selected && <><span className={`available-dot ${pixelRecord?.status === "owned" ? "owned" : ""}`} />{statusLabel.toUpperCase()}</>}<button className="details-toggle" onClick={() => setDetailsOpen(v => !v)} aria-expanded={detailsOpen}>{detailsOpen ? "Collapse" : "Expand"}</button></div>
           {pixelId ? <><div className="selected-id"><small>PIXEL ID {selected ? "· SELECTED" : "· HOVER"}</small><strong className="financial-data">#{String(pixelId).padStart(6, "0")}</strong></div><div className="detail-list"><div><span>Coordinates</span><strong className="financial-data">{(selected ?? hovered)?.x}, {(selected ?? hovered)?.y}</strong></div><div><span>Availability</span><strong>{selected ? statusLabel : "Tap for details"}</strong></div><div><span>{pixelRecord?.status === "listed" ? "Asking price" : "Purchase price"}</span><strong className="financial-data">{pixelRecord?.asking_price_cents != null ? new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(pixelRecord.asking_price_cents / 100) : pixelRecord?.primary_price_cents != null ? new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(pixelRecord.primary_price_cents / 100) : "Not listed"}</strong></div><div><span>Owner</span><strong>{pixelRecord?.owner_username ? pixelRecord.is_mine ? `You (@${pixelRecord.owner_username})` : `@${pixelRecord.owner_username}` : selected && pixelRecord?.status === "available" ? "Unowned" : selected && !pixelRecord && isSupabaseConfigured() ? "Unavailable" : "—"}</strong></div><div><span>Color</span><strong className="color-readout"><i style={{ backgroundColor: pixelRecord?.color ?? tooltipPixel?.color ?? DEFAULT_COLOR }} />{pixelRecord?.color ?? tooltipPixel?.color ?? DEFAULT_COLOR}</strong></div><div><span>Recorded ownership changes</span><strong>{pixelRecord?.ownership_changes ?? "—"}</strong></div></div>
-          {selectionCount > 1 && <div className="selection-count-card"><strong>{selectionCount} pixels selected</strong><div><Link href={`/marketplace?bundle=${encodeURIComponent(selectedIds.join(","))}`}>List as bundle →</Link><button onClick={() => { setSelectedIds([]); setSelected(null); }}>Clear</button></div></div>}
+          {selectionCount > 0 && <div className="selection-count-card"><strong>{selectionCount} selected · {selectionError || (selectionTotal == null ? "Loading price…" : new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(selectionTotal / 100))}</strong><button onClick={() => { setSelectedIds([]); setSelected(null); }}>Clear</button></div>}
           {purchaseNotice && <p className="market-notice success">{purchaseNotice}</p>}
-          {selectionCount > 1 && <button className="purchase-button" onClick={buySelection} disabled={bulkBusy || !isSupabaseConfigured()}>{bulkBusy ? "Purchasing selection…" : `Buy ${selectionCount} selected pixels`}<span>One atomic purchase · demo credits</span></button>}
+          {selectionCount > 0 && <button className="purchase-button" onClick={buySelection} disabled={bulkBusy || !selectionBuyable}>{bulkBusy ? "Purchasing selection…" : `Buy ${selectionCount} selected pixel${selectionCount === 1 ? "" : "s"}`}<span>Demo credits</span></button>}
           {pixelRecord && canEditColor && <PixelColorEditor key={`${selectedIds[0]}-${selectionCount}-${pixelRecord.color}`} color={pixelRecord.color} count={selectionCount} busy={colorBusy} onApply={saveColor} />}
           {selected && pixelRecord?.status === "owned" && !pixelRecord.is_mine ? <button className="purchase-button" disabled>Owned pixel <span>Not currently listed</span></button> : <Link className="purchase-button" href={`/marketplace?pixel=${pixelId}`}>{pixelRecord?.status === "listed" ? "Open listing" : pixelRecord?.is_mine ? "Manage your pixel" : "Open marketplace"}<span>Demo credits only</span></Link>}
           {pixelRecord?.status === "owned" && pixelRecord.is_mine && <Link className="map-action-link" href={`/marketplace?pixel=${pixelId}`}>List this pixel for sale →</Link>}

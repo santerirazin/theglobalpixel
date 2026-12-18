@@ -2,78 +2,99 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowRight, ArrowUpRight, CircleHelp, Compass, Layers3, Palette, ShieldCheck, ShoppingBag, X } from "lucide-react";
-import AccountNav from "@/components/navigation/AccountNav";
-import PixelMap from "@/components/pixel-map/PixelMap";
+import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 
-type MarketSummary = { completed_trades: number; total_volume_cents: number; average_sale_cents: number | null; latest_sale_cents: number | null; active_listings: number; lowest_asking_cents: number | null };
-const lessons = [
-  { title: "A finite pixel market", text: "The Global Pixel is a marketplace for acquiring and reselling one million unique digital pixels. The map shows coordinates; creating pictures is not its purpose.", icon: <Compass /> },
-  { title: "Explore the map", text: "Drag to pan, pinch or scroll to zoom, then select a coordinate to inspect it.", icon: <ArrowUpRight /> },
-  { title: "Select pixels", text: "Use the map controls to choose individual coordinates or a rectangular area.", icon: <Layers3 /> },
-  { title: "Ownership", text: "A pixel's current owner is recorded in the marketplace database. Ownership describes this digital asset only.", icon: <ShieldCheck /> },
-  { title: "Pixel records", text: "A pixel color is public descriptive data for a tradeable coordinate. It does not turn the map into an image-making activity.", icon: <Palette /> },
-  { title: "Buy and sell", text: "Use test credits to purchase open pixels, list owned pixels, or buy an active listing.", icon: <ShoppingBag /> },
-  { title: "Your pixel investments", text: "Portfolio shows your acquired pixels, purchase history, active resale offers, and ownership changes. Future resale value is uncertain.", icon: <CircleHelp /> },
-  { title: "Account and policies", text: "Account settings, help, and policy pages are always available from the account menu.", icon: <ShieldCheck /> },
-];
+type PricePoint = { time: number; cents: number };
 const money = (cents: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
 
 export default function HomeExperience() {
-  const [userId, setUserId] = useState<string | null>(null);
-  const [ownedCount, setOwnedCount] = useState<number | null>(null);
-  const [market, setMarket] = useState<MarketSummary | null>(null);
-  const [marketUnavailable, setMarketUnavailable] = useState(false);
-  const [tutorialOpen, setTutorialOpen] = useState(false);
-  const [tutorialStep, setTutorialStep] = useState(0);
+  const [points, setPoints] = useState<PricePoint[]>([]);
+  const [balance, setBalance] = useState<number | null>(null);
+  const [signedIn, setSignedIn] = useState(false);
+  const [hover, setHover] = useState(1);
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     let active = true;
     async function load() {
-      const startTutorial = new URLSearchParams(window.location.search).get("tutorial") === "1";
-      if (!isSupabaseConfigured()) { setMarketUnavailable(true); if (startTutorial) setTutorialOpen(true); return; }
-      const supabase = createClient();
-      const [{ data: { user } }, { data: summary, error: summaryError }] = await Promise.all([
-        supabase.auth.getUser(),
-        supabase.rpc("market_summary"),
+      if (!isSupabaseConfigured()) { setLoaded(true); return; }
+      const db = createClient();
+      const [settings, available, listings, summary, user] = await Promise.all([
+        db.from("settings").select("value").eq("key", "primary_pixel_price_cents").maybeSingle(),
+        db.from("pixels").select("id").eq("status", "available").limit(1),
+        db.from("marketplace_listings").select("price_cents,created_at").order("created_at", { ascending: true }).limit(1000),
+        db.rpc("market_summary"),
+        db.auth.getUser(),
       ]);
       if (!active) return;
-      setUserId(user?.id ?? null);
-      if (startTutorial) setTutorialOpen(true);
-      setMarket(summary?.[0] ?? null);
-      setMarketUnavailable(Boolean(summaryError));
-      if (user) {
-        const { data: portfolio } = await supabase.rpc("portfolio_summary");
-        if (active) setOwnedCount(portfolio?.[0]?.owned_pixels ?? null);
-        if (startTutorial && user.user_metadata?.tutorial_pending === true) setTutorialOpen(true);
+      const primary = Number(settings.data?.value);
+      const offers = listings.data ?? [];
+      const now = Date.now();
+      if (!available.error && available.data?.length && primary > 0) setPoints([{ time: now, cents: primary }]);
+      else if (!available.error && !summary.error && summary.data?.[0]?.lowest_asking_cents != null) {
+        let lowest = Infinity;
+        const history: PricePoint[] = [];
+        for (const offer of listings.error ? [] : offers) {
+          if (offer.price_cents < lowest) {
+            lowest = offer.price_cents;
+            history.push({ time: Date.parse(offer.created_at), cents: lowest });
+          }
+        }
+        history.push({ time: now, cents: summary.data[0].lowest_asking_cents });
+        setPoints(history);
+      }
+      setSignedIn(Boolean(user.data.user));
+      setLoaded(true);
+      if (user.data.user) {
+        const wallet = await db.rpc("portfolio_summary");
+        if (active) setBalance(wallet.data?.[0]?.demo_balance_cents ?? null);
       }
     }
-    void load(); return () => { active = false; };
+    void load();
+    return () => { active = false; };
   }, []);
 
-  async function closeTutorial() {
-    setTutorialOpen(false);
-    const supabase = isSupabaseConfigured() ? createClient() : null;
-    if (supabase && userId) {
-      const [{ error: metadataError }] = await Promise.all([
-        supabase.auth.updateUser({ data: { tutorial_pending: false, tutorial_completed: true } }),
-        supabase.from("user_settings").upsert({ user_id: userId, tutorial_completed: true }, { onConflict: "user_id" }),
-      ]);
-      if (metadataError) console.error("Could not save tutorial completion", metadataError.message);
-    }
-    const cleanUrl = new URL(window.location.href); cleanUrl.searchParams.delete("tutorial");
-    window.history.replaceState({}, "", cleanUrl);
-  }
+  const current = points.at(-1)?.cents;
+  const max = Math.max(...points.map(p => p.cents), 1);
+  const min = Math.min(...points.map(p => p.cents), max);
+  const start = points[0]?.time ?? 0;
+  const end = points.at(-1)?.time ?? 0;
+  const coords = points.length === 1 ? [{ x: 0, y: 120 }, { x: 800, y: 120 }] :
+    points.map(p => ({ x: (p.time - start) / Math.max(end - start, 1) * 800, y: 210 - (p.cents - min) / Math.max(max - min, 1) * 180 }));
+  const x = Math.max(0, Math.min(800, hover * 800));
+  const point = points.reduce<PricePoint | undefined>((last, p) => p.time <= start + hover * (end - start) ? p : last, points[0]);
 
-  const lesson = lessons[tutorialStep];
   return <main className="home-dashboard">
-    <header className="site-header shell"><Link className="wordmark" href="/"><span className="mark" aria-hidden="true"><i /><i /><i /><i /></span><span>THE GLOBAL PIXEL</span></Link><nav className="desktop-nav" aria-label="Main navigation"><Link className="active" href="/">Home</Link><Link href="/explore">Map</Link><Link href="/marketplace">Marketplace</Link><Link href="/about">About</Link><Link href="/help">Help</Link></nav><AccountNav /></header>
-      <nav className="mobile-main-nav" aria-label="Main navigation"><Link href="/">Home</Link><Link href="/explore">Map</Link><Link href="/marketplace">Market</Link><Link href="/about">About</Link><Link href="/help">Help</Link></nav><div className="home-dashboard-shell"><section className="home-dashboard-top"><div><div className="eyebrow"><span className="live-dot" /> A FINITE MARKET FOR DIGITAL PIXELS</div><h1>One million<br /><span>tradable pixels.</span></h1><p>Acquire a unique digital pixel and offer it for resale. A future sale price could rise, but demand and returns are never guaranteed. The map is for locating investments, not creating pictures. Trading currently uses test credits with no cash value.</p><div className="home-dashboard-actions"><Link className="button" href="/explore">Explore the map <ArrowRight size={16} /></Link><Link className="button home-marketplace-button" href="/marketplace">Open marketplace <ArrowUpRight size={17} /></Link></div></div><div className="home-quick-stats"><article><span>Your pixels</span><strong className="financial-data">{userId ? ownedCount === null ? "—" : ownedCount.toLocaleString("en-US") : "Sign in"}</strong><small>{userId ? "Current collection" : "Sign in to view your collection"}</small></article><article><span>Lowest active asking price</span><strong className="financial-data">{marketUnavailable ? "Unavailable" : market?.lowest_asking_cents == null ? "No active listings" : money(market.lowest_asking_cents)}</strong><small>Current seller listings · test credits only</small></article></div></section>
-      <section className="home-map-section"><div className="home-section-head"><div><div className="section-label">THE PIXEL UNIVERSE <span className="label-rule" /></div><h2>Explore the map</h2></div><Link className="text-link" href="/explore">Open full map <ArrowUpRight size={14} /></Link></div><PixelMap /></section>
-      <footer className="footer home-footer"><Link className="footer-brand" href="/">THE GLOBAL PIXEL</Link><span>Demo marketplace · Test credits only</span><Link href="/policies">Policies</Link><Link href="/help?tutorial=1">Tutorial</Link></footer>
+    <div className="home-dashboard-shell">
+      <section className="home-price-panel">
+        <div className="section-label">PIXEL PRICE</div>
+        <h1>{current != null ? money(current) : "—"}</h1>
+        <p>{!loaded ? "Loading price…" : current == null ? "Price unavailable" : "Current purchase price · test credits"}</p>
+        {points.length > 0 && <div className="home-price-chart"
+          onPointerMove={e => { const r = e.currentTarget.getBoundingClientRect(); setHover(Math.max(0, Math.min(1, (e.clientX-r.left)/r.width))); }}
+          onPointerLeave={() => setHover(1)} onPointerDown={e => { const r = e.currentTarget.getBoundingClientRect(); setHover(Math.max(0, Math.min(1, (e.clientX-r.left)/r.width))); }}>
+          <div className="price-hover-label">{point && money(point.cents)}</div>
+          <svg viewBox="0 0 800 240" preserveAspectRatio="none" role="img" aria-label="Current pixel price and prices of active offers">
+            {[30,90,150,210].map(y => <line key={y} x1="0" x2="800" y1={y} y2={y} stroke="currentColor" opacity=".12" />)}
+            <polyline points={coords.map(p => `${p.x},${p.y}`).join(" ")} fill="none" stroke="#438be8" strokeWidth="3" vectorEffect="non-scaling-stroke" />
+            <line x1={x} x2={x} y1="0" y2="240" stroke="currentColor" opacity=".5" />
+          </svg>
+        </div>}
+        <small>Open pixels use the primary price. When sold out, the chart uses the lowest current asking price. Earlier points reflect currently active offers.</small>
+      </section>
+      <section className="home-dashboard-top">
+        <div><div className="section-label">THE GLOBAL PIXEL</div><h2>Trade digital pixels</h2>
+          <div className="home-dashboard-actions"><Link className="button" href="/explore"><ArrowDownLeft size={18}/> Buy pixels</Link><Link className="button" href="/marketplace"><ArrowUpRight size={18}/> Sell pixels</Link></div>
+        </div>
+        <div className="home-quick-stats"><article><span>Your balance</span><strong>{balance != null ? money(balance) : signedIn ? "—" : "Sign in"}</strong><small>Demo credits</small></article></div>
+      </section>
+      <section className="home-about"><div className="section-label">ABOUT THE PROJECT</div><h2>One million digital pixels</h2>
+        <p>Each pixel has a permanent position and an owner. Buy available pixels, list your own for sale, and follow prices. A resale may bring a profit after fees if demand grows. Prices can also fall and sales are never guaranteed.</p>
+        <p>Trading currently uses demo credits with no cash value.</p><Link className="text-link" href="/about">Learn more <ArrowUpRight size={16}/></Link>
+      </section>
+      <footer className="footer home-footer"><span>THE GLOBAL PIXEL</span><Link href="/policies">Policies</Link><Link href="/help">Help</Link></footer>
     </div>
-    {tutorialOpen && <div className="tutorial-backdrop" role="presentation"><section className="tutorial-modal" role="dialog" aria-modal="true" aria-labelledby="tutorial-title"><button className="tutorial-close" onClick={closeTutorial} aria-label="Skip tutorial"><X size={18} /></button><div className="tutorial-art" aria-hidden="true">{lesson.icon}<div className="tutorial-mini-grid">{Array.from({ length: 49 }, (_, index) => <i key={index} className={(index + tutorialStep * 5) % 11 < 2 ? "colored" : ""} />)}</div></div><div className="tutorial-step-label">GETTING STARTED · {String(tutorialStep + 1).padStart(2, "0")} / {String(lessons.length).padStart(2, "0")}</div><h2 id="tutorial-title">{lesson.title}</h2><p>{lesson.text}</p><div className="tutorial-progress" aria-label={`Step ${tutorialStep + 1} of ${lessons.length}`}>{lessons.map((item, index) => <i key={item.title} className={index === tutorialStep ? "active" : index < tutorialStep ? "complete" : ""} />)}</div><div className="tutorial-actions"><button className="tutorial-secondary" onClick={closeTutorial}>Skip</button><div>{tutorialStep > 0 && <button className="tutorial-secondary" onClick={() => setTutorialStep((step) => step - 1)}>Back</button>}{tutorialStep < lessons.length - 1 ? <button className="button" onClick={() => setTutorialStep((step) => step + 1)}>Next <ArrowRight size={15} /></button> : <button className="button" onClick={closeTutorial}>Finish</button>}</div></div></section></div>}
   </main>;
 }

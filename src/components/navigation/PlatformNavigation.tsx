@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Activity, Bell, ChartNoAxesCombined, CircleHelp, Compass, Home, Info, LayoutGrid, Search, Settings2, ShoppingCart, Sun, Moon, Monitor } from "lucide-react";
+import { Bell, ChartNoAxesCombined, CircleHelp, Compass, Home, Info, LayoutGrid, Search, Settings2, ShoppingCart, Sun, Moon, Monitor } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import AccountNav from "@/components/navigation/AccountNav";
 import { useTheme, type ThemePreference } from "@/components/theme/ThemeProvider";
@@ -10,7 +10,6 @@ import { useTheme, type ThemePreference } from "@/components/theme/ThemeProvider
 const primary = [
   { href: "/", label: "Home", icon: Home },
   { href: "/explore", label: "Map", icon: Compass },
-  { href: "/markets", label: "Markets", icon: Activity },
   { href: "/marketplace", label: "Marketplace", icon: ShoppingCart },
   { href: "/portfolio", label: "Portfolio", icon: LayoutGrid },
   { href: "/analytics", label: "Analytics", icon: ChartNoAxesCombined },
@@ -19,7 +18,7 @@ const secondary = [
   { href: "/about", label: "About", icon: Info },
   { href: "/help", label: "Help & Support", icon: CircleHelp },
 ];
-const mobileNavigation = [primary[1], primary[2], primary[3], primary[4], primary[5]];
+const mobileNavigation = primary;
 const themeIcon = { dark: Moon, light: Sun, system: Monitor };
 
 export default function PlatformNavigation() {
@@ -30,7 +29,7 @@ export default function PlatformNavigation() {
   const [themeOpen, setThemeOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const ThemeIcon = themeIcon[theme];
-  const authRoute = ["/signin", "/reset-password", "/auth/callback"].includes(pathname);
+  const authRoute = ["/welcome", "/signin", "/reset-password", "/auth/callback"].includes(pathname);
   if (authRoute) return null;
 
   function search(event: FormEvent<HTMLFormElement>) {
@@ -40,9 +39,9 @@ export default function PlatformNavigation() {
     else if (/^\d{1,3}\s*,\s*\d{1,3}$/.test(value)) {
       const [x, y] = value.split(",").map(Number);
       if (x <= 999 && y <= 999) router.push(`/explore?pixel=${y * 1000 + x + 1}`);
-      else if (value) router.push(`/markets?search=${encodeURIComponent(value)}`);
+      else if (value) router.push(`/explore?pixel=${encodeURIComponent(value)}`);
     }
-    else if (value) router.push(`/markets?search=${encodeURIComponent(value)}`);
+    else if (value) router.push(`/marketplace?search=${encodeURIComponent(value)}`);
   }
 
   function navLinks(items: typeof primary) {

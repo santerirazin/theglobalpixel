@@ -19,7 +19,10 @@ export default function AuthForm() {
   const [busy, setBusy] = useState(false);
   const configured = isSupabaseConfigured();
 
-  useEffect(() => { setRememberMe(localStorage.getItem("tgp-remember-me") !== "false"); }, []);
+  useEffect(() => {
+    setRememberMe(localStorage.getItem("tgp-remember-me") !== "false");
+    if (new URLSearchParams(window.location.search).get("mode") === "signup") setMode("signup");
+  }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

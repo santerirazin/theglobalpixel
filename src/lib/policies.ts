@@ -18,7 +18,7 @@ export const policies = {
   ] },
   "marketplace-rules": { title: "Marketplace Rules", summary: "Rules for listings and demo-credit trades.", sections: [
     ["Demo credits only", "The marketplace currently processes test credits. Credits have no cash value and cannot be deposited, withdrawn, or exchanged for money."],
-    ["Listings", "Only the current owner can list a pixel. Pixels may be offered individually or as an adjacent rectangular bundle at one total asking price. An active offer is speculative and may never sell; the site is for pixel investment and resale, not image creation. A seller can cancel an active offer until purchase."],
+    ["Listings", "Only the current owner can list a pixel. Each listing covers one pixel at its own asking price. An active offer is speculative and may never sell; the site is for pixel investment and resale, not image creation. A seller can cancel an active offer until purchase."],
     ["Purchases", "The database checks ownership, listing status, and demo balance when it processes a trade. A completed sale updates ownership and transaction history together."],
     ["No fabricated activity", "Market statistics are derived from recorded database trades. Asking prices are not described as completed sales."],
   ] },
