@@ -6,6 +6,8 @@ import { Crosshair, LocateFixed, Minus, Plus, RotateCcw, ScanSearch, Search, Squ
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/client";
+import { viewportTiles, type Tile } from "@/lib/map/tiles";
+import { invalidateMapTiles, loadMapTiles } from "./mapTiles";
 
 type Point = { x: number; y: number };
 type Camera = { zoom: number; panX: number; panY: number };
@@ -23,6 +25,10 @@ const COLOR_PRESETS = ["#D4DBE5", "#8EB7FF", "#68D7B5", "#F4C95D", "#F28B82", "#
 
 export default function PixelMap() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const rasterRef = useRef<HTMLCanvasElement | null>(null);
+  const rasterPixels = useRef(new Map<number, MapPixel>());
+  const imageRef = useRef<ImageData | null>(null);
+  const layerRef = useRef<HTMLCanvasElement | null>(null);
   const pointerRef = useRef<PointerStart | null>(null);
   const pointersRef = useRef(new Map<number, Point>());
   const pinchDistanceRef = useRef(0);
@@ -41,6 +47,9 @@ export default function PixelMap() {
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectionRect, setSelectionRect] = useState<{ start: Point; end: Point } | null>(null);
   const [visiblePixels, setVisiblePixels] = useState<Map<number, MapPixel>>(new Map());
+  const [mapLoading, setMapLoading] = useState(false);
+  const [mapLoadError, setMapLoadError] = useState("");
+  const lastFilter = useRef<MapFilter>("all");
   const [mapFilter, setMapFilter] = useState<MapFilter>("all");
   const [searchValue, setSearchValue] = useState("");
   const [mapError, setMapError] = useState("");
@@ -53,8 +62,9 @@ export default function PixelMap() {
   const [selectionPrices, setSelectionPrices] = useState<PixelRecord[] | null>(null);
   const [selectionError, setSelectionError] = useState("");
   const priceCache = useRef(new Map<number, PixelRecord>());
+  const hoverCache = useRef(new Map<number, {record: PixelRecord; expires: number}>());
 
-  useEffect(() => { priceCache.current.clear(); }, [purchaseRevision]);
+  useEffect(() => { priceCache.current.clear(); hoverCache.current.clear(); }, [purchaseRevision]);
 
   const baseScale = Math.min(dimensions.width, dimensions.height) * 0.88 / WORLD;
   const scale = baseScale * camera.zoom;
@@ -64,6 +74,7 @@ export default function PixelMap() {
   }), [baseScale, camera.panX, camera.panY, camera.zoom, dimensions]);
   const pixelId = selected ? selected.y * WORLD + selected.x + 1 : hovered ? hovered.y * WORLD + hovered.x + 1 : null;
   const selectionCount = selectedIds.length;
+  const tilesKey = JSON.stringify(scale > 0 ? viewportTiles(-origin.x/scale,-origin.y/scale,(dimensions.width-origin.x)/scale,(dimensions.height-origin.y)/scale) : []);
 
   useEffect(() => {
     let active = true;
@@ -129,10 +140,71 @@ export default function PixelMap() {
   }, []);
 
   useEffect(() => {
+    if (!rasterRef.current) {
+      rasterRef.current = document.createElement("canvas");
+      rasterRef.current.width = WORLD; rasterRef.current.height = WORLD;
+    }
+    const ctx = rasterRef.current.getContext("2d");
+    if (!ctx) return;
+    if (!imageRef.current) imageRef.current = ctx.createImageData(WORLD, WORLD);
+    const image = imageRef.current, bytes = image.data, previous = rasterPixels.current;
+    let changed = false;
+    for (const [id, pixel] of previous) {
+      if (!visiblePixels.has(id)) { bytes[(pixel.y * WORLD + pixel.x) * 4 + 3] = 0; changed = true; }
+    }
+    for (const [id, pixel] of visiblePixels) {
+      if (previous.get(id)?.color === pixel.color) continue;
+      const rgb = Number.parseInt((pixel.color || DEFAULT_COLOR).replace("#", ""), 16);
+      const i = (pixel.y * WORLD + pixel.x) * 4;
+      bytes[i] = (rgb >> 16) & 255; bytes[i+1] = (rgb >> 8) & 255; bytes[i+2] = rgb & 255; bytes[i+3] = 255;
+      changed = true;
+    }
+    if (changed) ctx.putImageData(image, 0, 0);
+    rasterPixels.current = visiblePixels;
+  }, [visiblePixels]);
+
+  useEffect(() => {
+    if (!dimensions.width || !dimensions.height || !scale || !rasterRef.current) return;
+    if (!layerRef.current) layerRef.current = document.createElement("canvas");
+    const layer = layerRef.current, dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const width = Math.round(dimensions.width*dpr), height = Math.round(dimensions.height*dpr);
+    if (layer.width !== width || layer.height !== height) { layer.width = width; layer.height = height; }
+    const ctx = layer.getContext("2d"); if (!ctx) return;
+    ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,dimensions.width,dimensions.height);
+    const left = Math.max(0,Math.floor(-origin.x/scale)), top = Math.max(0,Math.floor(-origin.y/scale));
+    const right = Math.min(WORLD-1,Math.ceil((dimensions.width-origin.x)/scale));
+    const bottom = Math.min(WORLD-1,Math.ceil((dimensions.height-origin.y)/scale));
+    if (scale < 1 && visiblePixels.size < 20000) {
+      for (const pixel of visiblePixels.values()) {
+        if (pixel.x < left || pixel.x > right || pixel.y < top || pixel.y > bottom) continue;
+        ctx.fillStyle = pixel.color || DEFAULT_COLOR;
+        ctx.fillRect(Math.floor(origin.x+pixel.x*scale),Math.floor(origin.y+pixel.y*scale),1,1);
+      }
+    } else {
+      ctx.imageSmoothingEnabled = scale < 1;
+      ctx.drawImage(rasterRef.current,origin.x,origin.y,WORLD*scale,WORLD*scale);
+    }
+    if (scale >= 4) {
+      ctx.strokeStyle = document.documentElement.dataset.theme === "light" ? "rgba(35,51,74,.23)" : "rgba(4,8,14,.32)";
+      ctx.lineWidth = Math.min(.7,scale*.08);
+      for (let y=top;y<=bottom;y++) for (let x=left;x<=right;x++) {
+        const pixel = visiblePixels.get(y*WORLD+x+1); if (!pixel) continue;
+        const sx=origin.x+x*scale, sy=origin.y+y*scale;
+        ctx.strokeRect(sx,sy,scale,scale);
+        if (pixel.status === "listed" && scale >= 6) {
+          ctx.save();ctx.strokeStyle="rgba(232,184,208,.88)";ctx.lineWidth=1.2;
+          ctx.strokeRect(sx+1,sy+1,scale-2,scale-2);ctx.restore();
+        }
+      }
+    }
+  }, [dimensions, origin, scale, visiblePixels, themeRevision]);
+
+  useEffect(() => {
     const canvas = canvasRef.current; const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx || !dimensions.width || !dimensions.height || !scale) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = Math.round(dimensions.width * dpr); canvas.height = Math.round(dimensions.height * dpr);
+    const width = Math.round(dimensions.width * dpr), height = Math.round(dimensions.height * dpr);
+    if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, dimensions.width, dimensions.height);
     ctx.fillStyle = document.documentElement.dataset.theme === "light" ? "#e8edf4" : "#0a0d12";
     ctx.fillRect(0, 0, dimensions.width, dimensions.height);
@@ -140,25 +212,7 @@ export default function PixelMap() {
     ctx.fillStyle = document.documentElement.dataset.theme === "light" ? "#f6f8fb" : "#111924";
     ctx.fillRect(originX, originY, WORLD * scale, WORLD * scale);
 
-    // At overview zoom one database pixel is sub-pixel sized. Draw a small
-    // visible marker there so owned colors do not disappear until zoomed in.
-    if (scale >= 0.25) {
-      for (const pixel of visiblePixels.values()) {
-        const x = originX + pixel.x * scale; const y = originY + pixel.y * scale;
-        if (x + scale < 0 || y + scale < 0 || x > dimensions.width || y > dimensions.height) continue;
-        ctx.fillStyle = pixel.color || DEFAULT_COLOR;
-        ctx.globalAlpha = pixel.status === "listed" ? 0.96 : 0.9;
-        ctx.fillRect(x, y, Math.max(scale, 1), Math.max(scale, 1));
-        ctx.globalAlpha = 1;
-        if (scale >= 4) {
-          ctx.strokeStyle = document.documentElement.dataset.theme === "light" ? "rgba(35,51,74,.23)" : "rgba(4,8,14,.32)";
-          ctx.lineWidth = Math.min(0.7, scale * 0.08); ctx.strokeRect(x, y, scale, scale);
-        }
-        if (pixel.status === "listed" && scale >= 3) {
-          ctx.strokeStyle = "rgba(232,184,208,.88)"; ctx.lineWidth = Math.min(1.3, scale * 0.14); ctx.strokeRect(x + 1, y + 1, scale - 2, scale - 2);
-        }
-      }
-    }
+    if (layerRef.current) { ctx.globalAlpha = .92; ctx.drawImage(layerRef.current,0,0,dimensions.width,dimensions.height); ctx.globalAlpha = 1; }
 
     const gridStep = scale >= 0.3 ? 10 : 100;
     const gridAlpha = scale >= 0.3 ? Math.min(0.2, 0.055 + scale * 0.012) : 0.12;
@@ -237,24 +291,43 @@ export default function PixelMap() {
   }, [zoomAt]);
 
   useEffect(() => {
-    if (!dimensions.width || !dimensions.height || !scale || !isSupabaseConfigured()) { setVisiblePixels(new Map()); return; }
-    if (mapFilter === "unowned") { setVisiblePixels(new Map()); return; }
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => {
-      async function loadVisible() {
-        const startX = Math.max(0, Math.floor(-origin.x / scale)); const endX = Math.min(WORLD - 1, Math.ceil((dimensions.width - origin.x) / scale));
-        const startY = Math.max(0, Math.floor(-origin.y / scale)); const endY = Math.min(WORLD - 1, Math.ceil((dimensions.height - origin.y) / scale));
-        if (startX > endX || startY > endY) { setVisiblePixels(new Map()); return; }
-        const supabase = createClient();
-        const { data: pixels, error } = await supabase.rpc("get_map_pixels", { p_min_x: startX, p_max_x: endX, p_min_y: startY, p_max_y: endY, p_filter: mapFilter });
-        if (controller.signal.aborted) return;
-        if (error) { setMapError(error.message); return; }
-        setVisiblePixels(new Map((pixels ?? []).map((pixel) => [pixel.id, pixel])));
+    const tiles = JSON.parse(tilesKey) as Tile[];
+    const changedFilter = lastFilter.current !== mapFilter;
+    lastFilter.current = mapFilter;
+    setMapLoadError("");
+    if (changedFilter) setVisiblePixels(new Map());
+    if (!tiles.length || !isSupabaseConfigured() || mapFilter === "unowned") {
+      setVisiblePixels(new Map()); setMapLoading(false); return;
+    }
+    const controller = new AbortController(), loaded = new Map<number, MapPixel>();
+    let flushTimer: number | undefined;
+    setMapLoading(true);
+    const flush = () => {
+      flushTimer = undefined;
+      if (controller.signal.aborted) return;
+      const batch = new Map(loaded);
+      setVisiblePixels(previous => {
+        const next = new Map(previous);
+        for (const [id, pixel] of batch) next.set(id, pixel);
+        return next;
+      });
+    };
+    void loadMapTiles(tiles, mapFilter, controller.signal, rows => {
+      for (const pixel of rows) loaded.set(pixel.id, pixel);
+      if (flushTimer === undefined) flushTimer = window.setTimeout(flush, 80);
+    }).then(() => {
+      if (!controller.signal.aborted) {
+        if (flushTimer !== undefined) window.clearTimeout(flushTimer);
+        setVisiblePixels(loaded); setMapLoading(false);
       }
-      void loadVisible().catch((error: unknown) => { if (!controller.signal.aborted) setMapError(error instanceof Error ? error.message : "Map data could not be loaded."); });
-    }, 140);
-    return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [camera, dimensions, origin, scale, mapFilter, purchaseRevision]);
+    }).catch((error: unknown) => {
+      if (!controller.signal.aborted) {
+        setMapLoadError(error instanceof Error ? error.message : "Map data could not be loaded.");
+        setMapLoading(false); controller.abort();
+      }
+    });
+    return () => { controller.abort(); if (flushTimer !== undefined) window.clearTimeout(flushTimer); };
+  }, [tilesKey, mapFilter, purchaseRevision]);
 
   const pointFromScreen = useCallback((p: Point) => ({ x: Math.floor((p.x - origin.x) / scale), y: Math.floor((p.y - origin.y) / scale) }), [origin, scale]);
   const localPoint = (event: ReactPointerEvent<HTMLCanvasElement>) => { const rect = event.currentTarget.getBoundingClientRect(); return { x: event.clientX - rect.left, y: event.clientY - rect.top }; };
@@ -269,7 +342,7 @@ export default function PixelMap() {
   }
 
   function onPointerMove(event: ReactPointerEvent<HTMLCanvasElement>) {
-    const p = localPoint(event); pointersRef.current.set(event.pointerId, p);
+    const p = localPoint(event); if (pointersRef.current.has(event.pointerId)) pointersRef.current.set(event.pointerId, p);
     if (pointersRef.current.size >= 2) {
       const [a, b] = [...pointersRef.current.values()]; const distance = Math.hypot(a.x - b.x, a.y - b.y);
       const anchor = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
@@ -279,14 +352,14 @@ export default function PixelMap() {
     const start = pointerRef.current;
     if (!start) {
       if (event.pointerType === "mouse") {
-        const world = pointFromScreen(p); setHovered(validPoint(world) ? world : null); setHoverScreen(p);
+        const world = pointFromScreen(p); setHovered(previous => validPoint(world) ? previous?.x === world.x && previous.y === world.y ? previous : world : null); setHoverScreen(p);
       }
       return;
     }
     if (Math.hypot(p.x - start.x, p.y - start.y) > 4) start.moved = true;
     if (selectionMode && start.moved) { const end = pointFromScreen(p); setSelectionRect({ start: start.world, end: end }); }
     else if (!selectionMode && start.moved) setCamera((current) => ({ ...current, panX: start.panX + p.x - start.x, panY: start.panY + p.y - start.y }));
-    if (event.pointerType === "mouse") { const point = pointFromScreen(p); setHovered(validPoint(point) ? point : null); setHoverScreen(p); }
+    if (event.pointerType === "mouse") { const point = pointFromScreen(p); setHovered(previous => validPoint(point) ? previous?.x === point.x && previous.y === point.y ? previous : point : null); setHoverScreen(p); }
   }
 
   function onPointerUp(event: ReactPointerEvent<HTMLCanvasElement>) {
@@ -320,7 +393,7 @@ export default function PixelMap() {
     const id = selected.y * WORLD + selected.x + 1; const controller = new AbortController();
     setPixelLoading(true);
     async function loadPixel() {
-      const { data, error } = await createClient().rpc("get_pixel_detail", { p_pixel_id: id });
+      const { data, error } = await createClient().rpc("get_pixel_detail", { p_pixel_id: id }).abortSignal(controller.signal);
       if (error || !data?.[0]) throw new Error("Pixel data is unavailable. Apply the latest Supabase migrations.");
       return data[0] as PixelRecord;
     }
@@ -333,14 +406,22 @@ export default function PixelMap() {
 
   useEffect(() => {
     if (!hovered || !isSupabaseConfigured()) { setHoverRecord(null); return; }
-    setHoverRecord(null);
-    let active = true;
     const id = hovered.y * WORLD + hovered.x + 1;
+    const cached = hoverCache.current.get(id);
+    if (cached && cached.expires > Date.now()) { setHoverRecord(cached.record); return; }
+    setHoverRecord(null);
+    const controller = new AbortController();
     const timer = window.setTimeout(async () => {
-      const { data } = await createClient().rpc("get_pixel_detail", { p_pixel_id: id });
-      if (active) setHoverRecord((data?.[0] as PixelRecord | undefined) ?? null);
-    }, 120);
-    return () => { active = false; window.clearTimeout(timer); };
+      const { data } = await createClient().rpc("get_pixel_detail", { p_pixel_id: id }).abortSignal(controller.signal);
+      if (controller.signal.aborted) return;
+      const record = (data?.[0] as PixelRecord | undefined) ?? null;
+      if (record) {
+        if (hoverCache.current.size >= 500) hoverCache.current.delete(hoverCache.current.keys().next().value!);
+        hoverCache.current.set(id, {record, expires: Date.now()+30000});
+      }
+      setHoverRecord(record);
+    }, 250);
+    return () => { controller.abort(); window.clearTimeout(timer); };
   }, [hovered]);
 
   function centerOn(point: Point, nextZoom = Math.max(camera.zoom, 18)) {
@@ -376,6 +457,8 @@ export default function PixelMap() {
     setColorBusy(false);
     if (error) { setMapError(error.message); return; }
     if (data !== selectedIds.length) { setMapError("The selected pixels could not all be updated."); return; }
+    invalidateMapTiles();
+    setPurchaseRevision(revision => revision + 1);
     setPixelRecord((record) => record ? { ...record, color: color.toUpperCase() } : record);
     for (const id of selectedIds) {
       const cached = priceCache.current.get(id);
@@ -400,6 +483,7 @@ export default function PixelMap() {
     } catch (error) {
       setMapError(`Purchased ${completed.length} of ${selectedIds.length}. ${error instanceof Error ? error.message : "Purchase failed."}`);
     } finally {
+      invalidateMapTiles();
       const remaining = selectedIds.filter(id => !completed.includes(id));
       setSelectedIds(remaining);
       setSelected(remaining.length ? { x: (remaining[0]-1) % WORLD, y: Math.floor((remaining[0]-1) / WORLD) } : null);
@@ -416,6 +500,7 @@ export default function PixelMap() {
     <header className="explore-header"><div><h1>Explore the universe</h1><p>Inspect pixel ownership, availability and current listings across the map.</p></div><div className="universe-count"><strong className="financial-data">1,000,000</strong><span>unique coordinates</span></div></header>
     <form className="map-search" onSubmit={searchPixel}><Search size={15} /><input value={searchValue} onChange={(event) => setSearchValue(event.target.value)} aria-label="Find pixel by ID or coordinates" placeholder="Pixel ID or X, Y coordinates" /><button type="submit">Find</button></form>
     {mapError && <p className="market-notice error map-error" role="status">{mapError}</p>}
+    {mapLoadError && <p className="market-notice error map-error" role="status">Map loading failed: {mapLoadError}</p>}
     <section className="explore-layout" aria-label="Interactive pixel map">
       <div className="map-frame"><div className="canvas-label"><ScanSearch size={15} /> PIXEL UNIVERSE <span>1000 × 1000</span><select aria-label="Map visualization filter" value={mapFilter} onChange={(event) => setMapFilter(event.target.value as MapFilter)}>{FILTERS.map((filter) => <option value={filter.value} key={filter.value}>{filter.label}</option>)}</select></div>
         <div className="canvas-wrap"><canvas ref={canvasRef} aria-label="Interactive map. Drag to pan, pinch or scroll to zoom, and select coordinates. Tap pixels to select several for purchase, or enable area selection." className={isDragging ? "dragging" : ""} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp} onPointerLeave={() => { if (!pointerRef.current) { setHovered(null); setHoverScreen(null); } }} />
@@ -429,7 +514,7 @@ export default function PixelMap() {
           <div className="map-floating-toolbar" aria-label="Map tools"><button aria-label="Zoom in" onClick={() => animateZoom(1.4)}><Plus size={16} /></button><span>{Math.round(camera.zoom * 100)}%</span><button aria-label="Zoom out" onClick={() => animateZoom(1 / 1.4)}><Minus size={16} /></button><button aria-label="Center map" onClick={() => centerOn(selected ?? { x: 499, y: 499 }, Math.max(camera.zoom, 12))}><LocateFixed size={15} /></button><button aria-label="Reset map view" onClick={() => { setCamera({ zoom: 1, panX: 0, panY: 0 }); setSelectionRect(null); }}><RotateCcw size={14} /></button><button className={selectionMode ? "active" : ""} aria-label={selectionMode ? "Disable area selection" : "Enable area selection"} onClick={() => setSelectionMode((enabled) => !enabled)}><SquareDashedMousePointer size={15} /></button></div>
           <div className="map-map-label"><Crosshair size={12} />{selected ? `${selected.x}, ${selected.y}` : "1000 × 1000"} <span>· {selectionCount} selected</span></div>
         </div>
-        <div className="map-controls"><span className="map-hint">{selectionMode ? "Drag a rectangle to select · up to 100 pixels" : "Drag to move · Tap pixels to add to your selection · Pinch to zoom"}</span><span className="map-hint">Grid guides every {scale >= 0.3 ? "10" : "100"} pixels</span></div>
+        <div className="map-controls"><span className="map-hint">{selectionMode ? "Drag a rectangle to select · up to 100 pixels" : "Drag to move · Tap pixels to add to your selection · Pinch to zoom"}</span><span className="map-hint" role="status">{mapLoading ? "Loading pixels…" : "Grid guides every " + (scale >= 0.3 ? "10" : "100") + " pixels"}</span></div>
       </div>
       <aside className={`pixel-panel ${detailsOpen ? "details-open" : ""}`} aria-live="polite"><div className="panel-top"><span>PIXEL DETAILS</span>{selected && <><span className={`available-dot ${pixelRecord?.status === "owned" ? "owned" : ""}`} />{statusLabel.toUpperCase()}</>}<button className="details-toggle" onClick={() => setDetailsOpen(v => !v)} aria-expanded={detailsOpen}>{detailsOpen ? "Collapse" : "Expand"}</button></div>
           {pixelId ? <><div className="selected-id"><small>PIXEL ID {selected ? "· SELECTED" : "· HOVER"}</small><strong className="financial-data">#{String(pixelId).padStart(6, "0")}</strong></div><div className="detail-list"><div><span>Coordinates</span><strong className="financial-data">{(selected ?? hovered)?.x}, {(selected ?? hovered)?.y}</strong></div><div><span>Availability</span><strong>{selected ? statusLabel : "Tap for details"}</strong></div><div><span>{pixelRecord?.status === "listed" ? "Asking price" : "Purchase price"}</span><strong className="financial-data">{pixelRecord?.asking_price_cents != null ? new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(pixelRecord.asking_price_cents / 100) : pixelRecord?.primary_price_cents != null ? new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(pixelRecord.primary_price_cents / 100) : "Not listed"}</strong></div><div><span>Owner</span><strong>{pixelRecord?.owner_username ? pixelRecord.is_mine ? `You (@${pixelRecord.owner_username})` : `@${pixelRecord.owner_username}` : selected && pixelRecord?.status === "available" ? "Unowned" : selected && !pixelRecord && isSupabaseConfigured() ? "Unavailable" : "—"}</strong></div><div><span>Color</span><strong className="color-readout"><i style={{ backgroundColor: pixelRecord?.color ?? tooltipPixel?.color ?? DEFAULT_COLOR }} />{pixelRecord?.color ?? tooltipPixel?.color ?? DEFAULT_COLOR}</strong></div><div><span>Recorded ownership changes</span><strong>{pixelRecord?.ownership_changes ?? "—"}</strong></div></div>
