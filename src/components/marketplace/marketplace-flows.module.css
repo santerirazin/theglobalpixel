@@ -14,12 +14,6 @@
 .form label{display:grid;gap:6px;color:#c3cede;font-size:12px;font-weight:550}
 .dialog input{width:100%;min-width:0;min-height:42px;padding:0 12px;border:1px solid #354357;border-radius:7px;background:#10161f;color:#f2f5fa;font:inherit;font-size:14px}
 .dialog input:focus{outline:2px solid #579cf0;outline-offset:1px}
-:global(html[data-theme="light"]) .dialog input{background:#10161f!important;color:#f2f5fa!important;border-color:#354357!important}
-:global(html[data-theme="light"]) .dialog .body h2{color:#f2f5fa!important}
-:global(html[data-theme="light"]) .dialog .options button,
-:global(html[data-theme="light"]) .dialog .collectionList button{color:#e8eef8!important;background:#1c2531!important;border-color:#303d50!important}
-:global(html[data-theme="light"]) .actions button.primary,
-:global(html[data-theme="light"]) .dialog button.primary{color:#fff!important;background:#326bc4!important;border-color:#477fd1!important}
 :global(body):has(.dialog[open]){overflow:hidden}
 .dialog button:focus-visible,.dialog a:focus-visible,.actions button:focus-visible{outline:2px solid #579cf0;outline-offset:3px}
 .options{display:grid;gap:8px}
@@ -38,3 +32,29 @@
 .successIcon{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:#193b35;color:#72d9ba}
 @media(max-width:480px){.actions{gap:8px}.actions .primary{padding:0 10px;min-height:46px;font-size:12px;gap:7px}.actions .primary svg:last-child{display:none}.body{padding:17px;gap:13px}.footer button{flex:1}.dialog{max-height:90dvh}}
 @media(prefers-reduced-motion:no-preference){.dialog[open]{animation:appear .14s ease-out}@keyframes appear{from{opacity:.7;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}}
+
+/* Dialogs follow the active theme while primary buttons keep their white labels. */
+:global(html[data-theme="light"]) .dialog{background:var(--surface);color:var(--text);border-color:var(--line);color-scheme:light}
+:global(html[data-theme="light"]) .dialog .top,
+:global(html[data-theme="light"]) .dialog .body p,
+:global(html[data-theme="light"]) .dialog .form label,
+:global(html[data-theme="light"]) .dialog .details dt,
+:global(html[data-theme="light"]) .dialog .options small,
+:global(html[data-theme="light"]) .dialog .collectionList small{color:var(--secondary)}
+:global(html[data-theme="light"]) .dialog .body h2,
+:global(html[data-theme="light"]) .dialog .collection strong,
+:global(html[data-theme="light"]) .dialog .details dd{color:var(--text)}
+:global(html[data-theme="light"]) .dialog .close,
+:global(html[data-theme="light"]) .dialog .options button,
+:global(html[data-theme="light"]) .dialog .collectionList button,
+:global(html[data-theme="light"]) .dialog .footer button:not(.primary),
+:global(html[data-theme="light"]) .dialog .details div{background:var(--raised);color:var(--text);border-color:var(--line)}
+:global(html[data-theme="light"]) .dialog .options button:hover,
+:global(html[data-theme="light"]) .dialog .collectionList button:hover,
+:global(html[data-theme="light"]) .dialog .footer button:not(.primary):hover{background:#dce6f2}
+:global(html[data-theme="light"]) .dialog input{background:#fff;color:var(--text);border-color:var(--line)}
+:global(html[data-theme="light"]) .dialog input::placeholder{color:var(--muted)}
+:global(html[data-theme="light"]) .dialog .collection,
+:global(html[data-theme="light"]) .dialog .details{border-color:var(--line)}
+:global(html[data-theme="light"]) .dialog .error{background:#fff0f1;border-color:#e4a0a8;color:#8e2533!important}
+:global(html[data-theme="light"]) .dialog .successIcon{background:#e0f3eb;color:#176b4e}

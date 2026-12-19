@@ -164,3 +164,13 @@ html[data-theme="light"] body .product-home :is(.product-hero-copy>p,.hero-capti
 @media(prefers-reduced-motion:reduce){.page-enter{animation:none!important}}
 
 @media(max-width:390px){.public-start{display:inline-flex;min-height:34px;padding:0 8px;font-size:14px}.public-theme{width:32px;height:34px}}
+
+html[data-theme="light"] .public-nav .product-mark i{background:var(--ph-text)}
+@media(max-width:390px){
+ .public-theme{display:grid;flex:none;width:30px;height:32px}
+ .public-nav-actions{gap:5px}
+ .public-nav .product-wordmark{font-size:10px;gap:5px}
+ .public-nav .product-mark{width:16px;height:16px;gap:2px}
+ .public-start{padding:0 7px;font-size:12px}
+ .public-signin{font-size:12px}
+}

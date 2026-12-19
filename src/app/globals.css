@@ -264,7 +264,10 @@ body:has(.auth-page) .platform-content{margin:0;padding:0}
 .about-investment-mark,.about-market-stat{display:grid;place-items:center;gap:12px;min-height:180px;padding:24px;color:#a9c9f5;background:radial-gradient(ellipse,rgba(169,201,245,.1),transparent 70%);border:1px solid var(--line);text-align:center}.about-market-stat span{font-size:10px;letter-spacing:.14em;color:#9daabd}.about-market-stat strong{font-size:22px;font-weight:500;color:var(--text)}.about-market-stat small{max-width:230px;color:#8491a4;font-size:11px;line-height:1.55}html[data-theme="light"] .about-market-stat strong{color:#202936}html[data-theme="light"] .about-market-stat small,html[data-theme="light"] .about-market-stat span{color:#586577}
 
 .home-dashboard-actions .home-marketplace-button{min-height:50px;padding:0 20px;font-size:15px;font-weight:600;border-color:rgba(169,201,245,.5);background:rgba(169,201,245,.16);color:#f7f9fc}.home-dashboard-actions .home-marketplace-button:hover{background:rgba(169,201,245,.24)}html[data-theme="light"] .home-dashboard-actions .home-marketplace-button{background:#e2ebf7;border-color:#7893b8;color:#152337}html[data-theme="light"] .home-dashboard-actions .home-marketplace-button:hover{background:#d4e2f4}
-html[data-theme="light"] body,html[data-theme="light"] body *{color:#17212e!important}html[data-theme="light"] body svg,html[data-theme="light"] body svg *{color:#17212e!important;stroke:currentColor!important}html[data-theme="light"] .mark i{background:#17212e!important}html[data-theme="light"] input::placeholder,html[data-theme="light"] textarea::placeholder{color:#596779!important}html[data-theme="light"] input,html[data-theme="light"] textarea,html[data-theme="light"] select{background:#fff!important;color:#17212e!important}
+button{color:inherit}
+html[data-theme="light"] .mark i{background:var(--text)}
+html[data-theme="light"] input::placeholder,html[data-theme="light"] textarea::placeholder{color:var(--muted)}
+html[data-theme="light"] input:not([type="checkbox"]):not([type="color"]),html[data-theme="light"] textarea,html[data-theme="light"] select{background:#fff;color:var(--text)}
 
 /* Home price chart and project overview */
 .home-price-panel{padding:clamp(20px,3vw,40px);margin-top:24px;border:1px solid var(--line);background:var(--surface)}
@@ -344,3 +347,28 @@ html[data-theme="light"] body .trend-badge.neutral,html[data-theme="light"] body
 .welcome-secondary{font-size:15px;font-weight:600;text-decoration:underline;text-underline-offset:4px}
 .welcome-footer{margin:38px auto 0;max-width:1500px;color:#aabbd0;font-size:13px;line-height:1.5}
 html[data-theme="light"] .welcome-footer{color:#40536a!important}
+
+/* Theme-specific surfaces and readable state colors. */
+.auth-card{background:var(--surface);border-color:var(--line)}
+.auth-wordmark,.auth-form label,.profile-form label,.profile-meta strong{color:var(--text)}
+.auth-card-head .auth-eyebrow,.auth-links,.auth-demo-note,.auth-back,.profile-identity p,.profile-meta span,.profile-note{color:var(--secondary)}
+.auth-card-head .auth-eyebrow,.auth-links,.auth-demo-note,.auth-back{font-size:13px}
+.auth-card-head p,.auth-links button{font-size:14px}
+.auth-links button,.auth-back:hover{color:var(--blue)}
+.auth-form input,.profile-form input{background:var(--bg);color:var(--text);border-color:var(--line)}
+.auth-form input::placeholder,.profile-form input::placeholder{color:var(--muted)}
+.auth-demo-note,.profile-identity{border-color:var(--line)}
+html[data-theme="light"] .market-notice.error,html[data-theme="light"] .auth-error{color:#8e2533;background:#fff0f1;border-color:#e4a0a8}
+html[data-theme="light"] .market-notice.success,html[data-theme="light"] .auth-success{color:#176b4e;background:#e4f5ed;border-color:#9dcdb6}
+html[data-theme="light"] .settings-form label,html[data-theme="light"] .delete-dialog label,
+html[data-theme="light"] .tutorial-modal>p,html[data-theme="light"] .tutorial-step-label,
+html[data-theme="light"] .tutorial-secondary,html[data-theme="light"] .tutorial-close,
+html[data-theme="light"] .policy-note,html[data-theme="light"] .policy-link small,
+html[data-theme="light"] .help-tutorial-card small,html[data-theme="light"] .help-faq p,
+html[data-theme="light"] .pixel-color-edit,html[data-theme="light"] .pixel-color-edit>div span,
+html[data-theme="light"] .select-target,html[data-theme="light"] .help-tutorial-card>svg{color:var(--secondary)}
+html[data-theme="light"] .settings-helper,html[data-theme="light"] .help-links,
+html[data-theme="light"] .map-action-link,html[data-theme="light"] .help-tutorial-art{color:var(--blue)}
+html[data-theme="light"] .tutorial-close{background:var(--raised)}
+html[data-theme="light"] .color-preview{color:#fff}
+html[data-theme="light"] .map-tooltip>span{color:var(--secondary)}
