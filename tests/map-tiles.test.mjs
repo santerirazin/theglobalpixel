@@ -29,3 +29,18 @@ test("splitting dense tiles covers odd and even sizes",()=>{
   }
   assert.notEqual(tileKey({x:0,y:0,size:10},"all"),tileKey({x:0,y:0,size:10},"mine"));
 });
+test("tile loading continues while another request is slow",async()=>{
+  let release;
+  const slow=new Promise(resolve=>{release=resolve;});
+  const visited=[];
+  const tiles=Array.from({length:7},(_,i)=>({x:i*2,y:0,size:1}));
+  const loading=walkTiles(tiles,async tile=>{
+    visited.push(tile.x);
+    if(tile.x===0)await slow;
+    return false;
+  },new AbortController().signal);
+  for(let i=0;i<20&&visited.length<7;i++)await Promise.resolve();
+  assert.equal(visited.length,7);
+  release();
+  await loading;
+});

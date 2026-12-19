@@ -51,6 +51,7 @@ export default function PixelMap() {
   const [visiblePixels, setVisiblePixels] = useState<Map<number, MapPixel>>(new Map());
   const [mapLoading, setMapLoading] = useState(false);
   const [mapLoadError, setMapLoadError] = useState("");
+  const [mapRetry, setMapRetry] = useState(0);
   const lastFilter = useRef<MapFilter>("all");
   const [mapFilter, setMapFilter] = useState<MapFilter>("all");
   const [searchValue, setSearchValue] = useState("");
@@ -302,34 +303,43 @@ export default function PixelMap() {
       setVisiblePixels(new Map()); setMapLoading(false); return;
     }
     const controller = new AbortController(), loaded = new Map<number, MapPixel>();
+    let pending = new Map<number, MapPixel>();
     let flushTimer: number | undefined;
     setMapLoading(true);
     const flush = () => {
       flushTimer = undefined;
       if (controller.signal.aborted) return;
-      const batch = new Map(loaded);
+      const batch = pending;
+      pending = new Map();
       setVisiblePixels(previous => {
         const next = new Map(previous);
         for (const [id, pixel] of batch) next.set(id, pixel);
         return next;
       });
     };
-    void loadMapTiles(tiles, mapFilter, controller.signal, rows => {
-      for (const pixel of rows) loaded.set(pixel.id, pixel);
-      if (flushTimer === undefined) flushTimer = window.setTimeout(flush, 80);
-    }).then(() => {
+    // Let zooming and panning settle before starting another network request.
+    const startTimer = window.setTimeout(() => {
+      void loadMapTiles(tiles, mapFilter, controller.signal, rows => {
+        for (const pixel of rows) { loaded.set(pixel.id, pixel); pending.set(pixel.id, pixel); }
+        if (flushTimer === undefined) flushTimer = window.setTimeout(flush, 200);
+      }).then(failures => {
       if (!controller.signal.aborted) {
         if (flushTimer !== undefined) window.clearTimeout(flushTimer);
-        setVisiblePixels(loaded); setMapLoading(false);
+        if (failures.length) {
+          setVisiblePixels(previous => new Map([...previous, ...loaded]));
+          setMapLoadError(failures[0]);
+        } else setVisiblePixels(loaded);
+        setMapLoading(false);
       }
     }).catch((error: unknown) => {
       if (!controller.signal.aborted) {
         setMapLoadError(error instanceof Error ? error.message : "Map data could not be loaded.");
-        setMapLoading(false); controller.abort();
+        setMapLoading(false);
       }
     });
-    return () => { controller.abort(); if (flushTimer !== undefined) window.clearTimeout(flushTimer); };
-  }, [tilesKey, mapFilter, purchaseRevision]);
+    }, 180);
+    return () => { window.clearTimeout(startTimer); controller.abort(); if (flushTimer !== undefined) window.clearTimeout(flushTimer); };
+  }, [tilesKey, mapFilter, purchaseRevision, mapRetry]);
 
   const pointFromScreen = useCallback((p: Point) => ({ x: Math.floor((p.x - origin.x) / scale), y: Math.floor((p.y - origin.y) / scale) }), [origin, scale]);
   const localPoint = (event: ReactPointerEvent<HTMLCanvasElement>) => { const rect = event.currentTarget.getBoundingClientRect(); return { x: event.clientX - rect.left, y: event.clientY - rect.top }; };
@@ -502,7 +512,11 @@ export default function PixelMap() {
     <header className="explore-header"><div><h1>Explore the universe</h1><p>Inspect pixel ownership, availability and current listings across the map.</p></div><div className="universe-count"><strong className="financial-data">1,000,000</strong><span>unique coordinates</span></div></header>
     <form className="map-search" onSubmit={searchPixel}><Search size={15} /><input value={searchValue} onChange={(event) => setSearchValue(event.target.value)} aria-label="Find pixel by ID or coordinates" placeholder="Pixel ID or X, Y coordinates" /><button type="submit">Find</button></form>
     {mapError && <p className="market-notice error map-error" role="status">{mapError}</p>}
-    {mapLoadError && <p className="market-notice error map-error" role="status">Map loading failed: {mapLoadError}</p>}
+    {mapLoadError && <div className="market-notice error map-error" role="status">
+      <span>Some map data could not be loaded. Previously loaded pixels remain visible.</span>{" "}
+      <button type="button" className="map-retry" onClick={()=>setMapRetry(v=>v+1)}>Retry</button>
+      <details><summary>Details</summary>{mapLoadError}</details>
+    </div>}
     <section className="explore-layout" aria-label="Interactive pixel map">
       <div className="map-frame"><div className="canvas-label"><ScanSearch size={15} /> PIXEL UNIVERSE <span>1000 × 1000</span><select aria-label="Map visualization filter" value={mapFilter} onChange={(event) => setMapFilter(event.target.value as MapFilter)}>{FILTERS.map((filter) => <option value={filter.value} key={filter.value}>{filter.label}</option>)}</select></div>
         <div className="canvas-wrap"><canvas ref={canvasRef} aria-label="Interactive map. Drag to pan, pinch or scroll to zoom, and select coordinates. Tap pixels to select several for purchase, or enable area selection." className={isDragging ? "dragging" : ""} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp} onPointerLeave={() => { if (!pointerRef.current) { setHovered(null); setHoverScreen(null); } }} />

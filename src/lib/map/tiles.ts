@@ -24,13 +24,22 @@ export function tileBounds(t:Tile) {return {minX:t.x,minY:t.y,maxX:Math.min(WORL
 export function tileKey(t:Tile,filter:MapFilter){return `${filter}:${t.x}:${t.y}:${t.size}`;}
 export async function walkTiles(tiles:Tile[],read:(tile:Tile)=>Promise<boolean>,signal:AbortSignal) {
   const queue=tiles.slice(),seen=new Set<string>();
-  while(queue.length&&!signal.aborted) {
-    const batch=queue.splice(0,6).filter(tile=>{
-      if(tile.x>=WORLD||tile.y>=WORLD)return false;
-      const key=`${tile.x}:${tile.y}:${tile.size}`;if(seen.has(key))return false;
-      seen.add(key);return true;
-    });
-    const results=await Promise.all(batch.map(async tile=>({tile,split:await read(tile)})));
-    for(const result of results)if(result.split)queue.push(...splitTile(result.tile));
+  const active=new Set<Promise<void>>();
+  function start(tile:Tile) {
+    const task=read(tile).then(split=>{if(split&&!signal.aborted)queue.push(...splitTile(tile));});
+    const tracked=task.finally(()=>active.delete(tracked));
+    active.add(tracked);
   }
+  while((queue.length||active.size)&&!signal.aborted) {
+    while(queue.length&&active.size<6&&!signal.aborted) {
+      const tile=queue.shift()!;
+      if(tile.x>=WORLD||tile.y>=WORLD)continue;
+      const key=`${tile.x}:${tile.y}:${tile.size}`;
+      if(seen.has(key))continue;
+      seen.add(key);start(tile);
+    }
+    if(active.size)await Promise.race(active);
+  }
+  // Reads receive the same signal and are allowed to settle after cancellation.
+  await Promise.allSettled(active);
 }
