@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/client";
 import { viewportTiles, type Tile } from "@/lib/map/tiles";
+import {colorContrast,pixelOutline} from "@/lib/map/color";
 import { invalidateMapTiles, loadMapTiles } from "./mapTiles";
 
 type Point = { x: number; y: number };
@@ -177,11 +178,15 @@ export default function PixelMap() {
     const left = Math.max(0,Math.floor(-origin.x/scale)), top = Math.max(0,Math.floor(-origin.y/scale));
     const right = Math.min(WORLD-1,Math.ceil((dimensions.width-origin.x)/scale));
     const bottom = Math.min(WORLD-1,Math.ceil((dimensions.height-origin.y)/scale));
-    if (scale < 1 && visiblePixels.size < 20000) {
+    const boardColor=document.documentElement.dataset.theme==="light"?"#F6F8FB":"#111924";
+    if (scale < 4 && visiblePixels.size < 20000) {
       for (const pixel of visiblePixels.values()) {
         if (pixel.x < left || pixel.x > right || pixel.y < top || pixel.y > bottom) continue;
-        ctx.fillStyle = displayColor(pixel);
-        ctx.fillRect(Math.floor(origin.x+pixel.x*scale),Math.floor(origin.y+pixel.y*scale),1,1);
+        const color=displayColor(pixel),x=Math.floor(origin.x+pixel.x*scale),y=Math.floor(origin.y+pixel.y*scale),size=Math.max(1,scale);
+        if(colorContrast(color,boardColor)<2.5){
+          ctx.fillStyle=pixelOutline(color);ctx.fillRect(x-1,y-1,size+2,size+2);
+        }
+        ctx.fillStyle=color;ctx.fillRect(x,y,size,size);
       }
     } else {
       ctx.imageSmoothingEnabled = scale < 1;
@@ -194,6 +199,10 @@ export default function PixelMap() {
         const pixel = visiblePixels.get(y*WORLD+x+1); if (!pixel) continue;
         const sx=origin.x+x*scale, sy=origin.y+y*scale;
         ctx.strokeRect(sx,sy,scale,scale);
+        if(colorContrast(displayColor(pixel),boardColor)<2.5){
+          ctx.save();ctx.strokeStyle=pixelOutline(displayColor(pixel));ctx.lineWidth=1.5;
+          ctx.strokeRect(sx+0.75,sy+0.75,Math.max(1,scale-1.5),Math.max(1,scale-1.5));ctx.restore();
+        }
         if (pixel.status === "listed" && scale >= 6) {
           ctx.save();ctx.strokeStyle="rgba(232,184,208,.88)";ctx.lineWidth=1.2;
           ctx.strokeRect(sx+1,sy+1,scale-2,scale-2);ctx.restore();
@@ -212,7 +221,7 @@ export default function PixelMap() {
     ctx.fillStyle = document.documentElement.dataset.theme === "light" ? "#e8edf4" : "#0a0d12";
     ctx.fillRect(0, 0, dimensions.width, dimensions.height);
     const { x: originX, y: originY } = origin;
-    ctx.fillStyle = DEFAULT_COLOR;
+    ctx.fillStyle = document.documentElement.dataset.theme === "light" ? "#f6f8fb" : "#111924";
     ctx.fillRect(originX, originY, WORLD * scale, WORLD * scale);
 
     if (layerRef.current) { ctx.globalAlpha = .92; ctx.drawImage(layerRef.current,0,0,dimensions.width,dimensions.height); ctx.globalAlpha = 1; }
