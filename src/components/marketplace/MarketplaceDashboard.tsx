@@ -1,23 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import TiltListing from "@/components/motion/TiltListing";
+import ActiveListingCards, {type ActiveListing as Listing} from "./ActiveListingCards";
+import {fetchListingPage} from "@/lib/marketplace/listing-pages";
 import MarketplaceActions from "./MarketplaceActions";
 import { RefreshCw, Tag } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/client";
 
-type Listing = { id: string; pixel_id: number; price_cents: number; created_at: string; x: number; y: number; color: string; username: string };
 type Trade = { id: string; pixel_id: number; price_cents: number; fee_cents: number; created_at: string; sale_type: "initial" | "secondary" };
 const money = (cents: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
 const messageFrom = (error: unknown) => error && typeof error === "object" && "message" in error && typeof error.message === "string" ? error.message : error instanceof Error ? error.message : "Something went wrong. Please try again.";
-
-function dollarsToCents(value: string) {
-  if (!/^\d{1,7}(\.\d{1,2})?$/.test(value)) return null;
-  const [whole, fraction = ""] = value.split(".");
-  return Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
-}
 
 export default function MarketplaceDashboard() {
   const [userId, setUserId] = useState<string | null>(null);
@@ -31,8 +25,12 @@ export default function MarketplaceDashboard() {
   const [initialPixel, setInitialPixel] = useState("");
 
   const [filter, setFilter] = useState("");
-  const [maxPrice, setMaxPrice] = useState("");
-  const [sort, setSort] = useState<"price" | "recent">("recent");
+  const [listingRevision,setListingRevision]=useState(0);
+  const [listingLoading,setListingLoading]=useState(true);
+  const [listingError,setListingError]=useState("");
+  const [hasMore,setHasMore]=useState(false);
+  const [loadingMore,setLoadingMore]=useState(false);
+  const moreController=useRef<AbortController|null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ kind: "success" | "error"; text: string } | null>(null);
@@ -42,14 +40,13 @@ export default function MarketplaceDashboard() {
     try {
       if (!isSupabaseConfigured()) throw new Error("Marketplace setup is incomplete. Connect Supabase and run the Phase 4 migration.");
       const supabase = createClient();
-      const [{ data: { user }, error: authError }, { data: settings, error: settingError }, { data: listingRows, error: listingError }, { data: tradeRows, error: tradeError }] = await Promise.all([
+      const [{ data: { user }, error: authError }, { data: settings, error: settingError }, { data: tradeRows, error: tradeError }] = await Promise.all([
         supabase.auth.getUser(),
         supabase.from("settings").select("key, value").in("key", ["primary_pixel_price_cents", "initial_demo_credit_cents"]),
-        supabase.from("marketplace_listings").select("id, pixel_id, x, y, color, username, price_cents, created_at").order("created_at", { ascending: false }).limit(100),
         supabase.from("public_market_activity").select("id, pixel_id, price_cents, fee_cents, created_at, sale_type").order("created_at", { ascending: false }).limit(20),
       ]);
       if (authError) throw authError;
-      if (settingError || listingError || tradeError) throw settingError ?? listingError ?? tradeError;
+      if (settingError || tradeError) throw settingError ?? tradeError;
       setUserId(user?.id ?? null);
       const priceSetting = settings?.find((setting) => setting.key === "primary_pixel_price_cents");
       const creditSetting = settings?.find((setting) => setting.key === "initial_demo_credit_cents");
@@ -70,10 +67,9 @@ export default function MarketplaceDashboard() {
         setCreditClaimed(false);
         setOwnListingIds(new Set());
       }
-      setListings(listingRows ?? []);
     } catch (error) {
       setNotice({ kind: "error", text: messageFrom(error) });
-    } finally { setLoading(false); }
+    } finally { setLoading(false); setListingRevision(v=>v+1); }
   }, []);
 
   useEffect(() => { void load(); }, [load]);
@@ -84,12 +80,30 @@ export default function MarketplaceDashboard() {
     }
   }, []);
 
-  const visibleListings = useMemo(() => listings.filter((listing) => {
-    const idMatches = !filter || String(listing.pixel_id).includes(filter.trim());
-    const maxCents = maxPrice ? dollarsToCents(maxPrice) : null;
-    const priceMatches = maxCents === null || listing.price_cents <= maxCents;
-    return idMatches && priceMatches;
-  }).sort((a, b) => sort === "price" ? a.price_cents - b.price_cents : Date.parse(b.created_at) - Date.parse(a.created_at)), [filter, listings, maxPrice, sort]);
+  useEffect(()=>{
+    const controller=new AbortController();
+    moreController.current?.abort();setLoadingMore(false);
+    setListingLoading(true);setListingError("");setHasMore(false);setListings([]);
+    const timer=window.setTimeout(async()=>{
+      if(!isSupabaseConfigured()){setListingLoading(false);return;}
+      try{
+        const rows=await fetchListingPage(filter,0,controller.signal);
+        if(!controller.signal.aborted){setListings(rows);setHasMore(rows.length===100);}
+      }catch(error){if(!controller.signal.aborted)setListingError(messageFrom(error));}
+      finally{if(!controller.signal.aborted)setListingLoading(false);}
+    },250);
+    return ()=>{window.clearTimeout(timer);controller.abort();moreController.current?.abort();};
+  },[filter,listingRevision]);
+
+  async function loadMore(){
+    if(loadingMore)return;
+    const controller=new AbortController();moreController.current=controller;setLoadingMore(true);
+    try{
+      const rows=await fetchListingPage(filter,listings.length,controller.signal);
+      if(!controller.signal.aborted){setListings(old=>[...old,...rows.filter(row=>!old.some(item=>item.id===row.id))]);setHasMore(rows.length===100);}
+    }catch(error){if(!controller.signal.aborted)setListingError(messageFrom(error));}
+    finally{if(!controller.signal.aborted)setLoadingMore(false);}
+  }
 
   async function perform(action: string, operation: () => Promise<unknown>, success: string) {
     setBusy(action); setNotice(null);
@@ -111,7 +125,7 @@ export default function MarketplaceDashboard() {
 
   function showListings(pixel?:number) {
     setFilter(pixel === undefined ? "" : String(pixel));
-    setMaxPrice("");
+
     requestAnimationFrame(()=>document.getElementById("active-listings")?.scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth",block:"start"}));
   }
   function cancelListing(id: string) {
@@ -128,9 +142,18 @@ export default function MarketplaceDashboard() {
       {!tradingReady && !loading && !notice && <p className="market-notice error" role="status">Trading is not enabled yet. Connect Supabase and run the Phase 4 migration from the project README.</p>}
       {!userId ? <section className="market-wallet"><div><span className="market-overline">YOUR DEMO WALLET</span><strong>Sign in to trade</strong><span>Demo credits are for testing and have no cash value.</span></div><Link className="button" href="/account-access/">Sign in</Link></section> : <section className="market-wallet"><div><span className="market-overline">YOUR DEMO WALLET</span><strong className="financial-data">{balance === null ? "—" : money(balance)}</strong><span>Test credits · no cash value</span></div><div className="wallet-actions"><Link className="text-link" href="/profile">Account</Link>{!creditClaimed && <button className="button" disabled={busy !== null || !tradingReady} onClick={claimCredits}>{busy === "credits" ? "Adding…" : "Claim demo credits"}</button>}</div></section>}
 
-            <section className="market-section glass market-active-listings" id="active-listings" style={{scrollMarginTop: 85}}><div className="market-section-head"><div><span className="market-overline">SECONDARY MARKET</span><h2>Active listings</h2><p>Prices shown are seller asking prices.</p></div><button className="icon-button" onClick={() => void load()} aria-label="Refresh listings"><RefreshCw size={15} /></button></div><div className="market-filters"><label>Pixel ID<input value={filter} onChange={(event) => setFilter(event.target.value.replace(/\D/g, ""))} placeholder="Search ID" /></label><label>Max price<input inputMode="decimal" value={maxPrice} onChange={(event) => setMaxPrice(event.target.value)} placeholder="Any price" /></label><label>Sort<select value={sort} onChange={(event) => setSort(event.target.value as "price" | "recent")}><option value="recent">Recently listed</option><option value="price">Lowest price</option></select></label></div>{!loading && visibleListings.length > 0 && <div className="listing-ad-grid">{visibleListings.slice(0, 3).map((listing) => <TiltListing href={`/explore?pixel=${listing.pixel_id}`} key={listing.id}><div className="listing-ad-preview"><span>ACTUAL PIXEL COLOR</span><i style={{ backgroundColor: listing.color }} /><small>{listing.x}, {listing.y}</small></div><div className="listing-ad-copy"><span className="market-overline">ACTIVE LISTING</span><strong>Pixel #{String(listing.pixel_id).padStart(6, "0")}</strong><small>@{listing.username} · {listing.x}, {listing.y}</small><span className="listing-ad-price">Asking price <b className="financial-data">{money(listing.price_cents)}</b></span></div></TiltListing>)}</div>}
-          {loading ? <div className="market-empty">Loading verified listings…</div> : visibleListings.length ? <div className="listing-table"><div className="listing-row listing-labels"><span>PIXEL</span><span>SELLER</span><span>ASKING PRICE</span><span /></div>{visibleListings.map((listing) => <article className="listing-row" key={listing.id}><span><Link href={`/explore?pixel=${listing.pixel_id}`}>#{String(listing.pixel_id).padStart(6, "0")}</Link><small>{listing.x}, {listing.y}</small></span><span>@{listing.username}</span><strong className="financial-data">{money(listing.price_cents)}</strong>{ownListingIds.has(listing.id) ? <button className="table-action" disabled={busy === listing.id} onClick={() => cancelListing(listing.id)}>{busy === listing.id ? "…" : "Cancel"}</button> : <button className="table-action" disabled={!userId || busy !== null} onClick={() => buy(listing.pixel_id, listing.id)}>{busy === listing.id ? "…" : "Buy"}</button>}</article>)}</div> : <div className="market-empty"><Tag size={18} /><strong>{listings.length ? "No listings match these filters" : "No active listings"}</strong><span>Completed sales and seller listings will appear here when available.</span></div>}
-        </section>
+            <section className="market-section glass market-active-listings" id="active-listings" style={{scrollMarginTop:85}}>
+        <div className="market-section-head"><div><span className="market-overline">SECONDARY MARKET</span><h2>Active listings</h2></div>
+          <button className="icon-button" onClick={()=>void load()} aria-label="Refresh listings"><RefreshCw size={15}/></button>
+        </div>
+        <div className="market-filters"><label>Pixel ID<input value={filter} onChange={e=>setFilter(e.target.value.replace(/[^\d#]/g,"").slice(0,8))} placeholder="#000201"/></label></div>
+        {listingLoading?<div className="market-empty">Loading listings…</div>:<>
+          {listingError&&<p role="alert" className="market-notice error">{listingError}</p>}
+          {listings.length>0?<ActiveListingCards listings={listings} ownIds={ownListingIds} signedIn={Boolean(userId)} busy={busy!==null} onBuy={buy} onCancel={cancelListing}/>
+          :!listingError&&<div className="market-empty"><Tag size={18}/><strong>{filter?"No matching listings":"No active listings"}</strong></div>}
+          {hasMore&&<button className="button" disabled={loadingMore} onClick={()=>void loadMore()}>{loadingMore?"Loading…":"Load more"}</button>}
+        </>}
+      </section>
 
       <section className="market-section glass market-activity" id="activity"><div className="market-section-head"><div><span className="market-overline">VERIFIED TRANSACTIONS</span><h2>Recent sales</h2><p>Completed sales recorded by the database.</p></div><button className="icon-button" onClick={() => void load()} aria-label="Refresh sales"><RefreshCw size={15} /></button></div>{trades.length ? <div className="listing-table"><div className="trade-row trade-labels"><span>PIXEL</span><span>SALE PRICE</span><span>TYPE</span><span>DATE</span></div>{trades.map((trade) => <article className="trade-row" key={trade.id}><span>#{String(trade.pixel_id).padStart(6, "0")}</span><strong className="financial-data">{money(trade.price_cents)}</strong><span>{trade.sale_type === "secondary" ? `Resale · ${money(trade.fee_cents)} fee` : "Initial sale"}</span><span>{new Intl.DateTimeFormat("en-US", { dateStyle: "medium" }).format(new Date(trade.created_at))}</span></article>)}</div> : <div className="market-empty"><strong>No completed sales yet</strong><span>Sale history will show here after the first verified transaction.</span></div>}</section>
 
@@ -138,3 +161,4 @@ export default function MarketplaceDashboard() {
     </div>
   </main>;
 }
+

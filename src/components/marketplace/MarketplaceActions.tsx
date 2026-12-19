@@ -5,6 +5,7 @@ import {useRouter} from "next/navigation";
 import {ArrowRight,Check,ShoppingBag,Tag,X} from "lucide-react";
 import {createClient} from "@/lib/supabase/client";
 import {parsePixelId,parseUsdCents} from "@/lib/marketplace/forms";
+import {formatPixelId,matchesPixelId} from "@/lib/marketplace/pixel-id";
 import styles from "./marketplace-flows.module.css";
 
 type OwnedPixel={id:number;x:number;y:number;status:string;color:string};
@@ -12,7 +13,7 @@ type Detail={pixel_id:number;x:number;y:number;status:string;is_mine:boolean};
 type Created={id:string;pixel:number;price:number|null;active:boolean};
 type Step="buy"|"buyId"|"choose"|"confirm"|"price"|"success"|"discard"|null;
 const money=(c:number)=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(c/100);
-const pixelLabel=(id:number)=>"#"+String(id).padStart(6,"0");
+const pixelLabel=formatPixelId;
 const message=(e:unknown)=>e && typeof e==="object" && "message" in e && typeof e.message==="string"?e.message:"Something went wrong. Please try again.";
 type Props={signedIn:boolean;ready:boolean;initialPixel:string;onListings:()=>void;onViewListing:(pixel:number)=>void;onCreated:()=>void};
 export default function MarketplaceActions({signedIn,ready,initialPixel,onListings,onViewListing,onCreated}:Props) {
@@ -107,7 +108,7 @@ export default function MarketplaceActions({signedIn,ready,initialPixel,onListin
     }catch(e){setError(message(e));}
     finally{pending.current=false;setBusy(false);}
   }
-  const matches=owned.filter(p=>p.status==="owned"&&(!search||String(p.id).includes(search.trim()))).slice(0,30);
+  const matches=owned.filter(p=>p.status==="owned"&&matchesPixelId(p.id,search)).slice(0,30);
   const title=step==="buy"?"Buy TGP":step==="buyId"?"Enter Pixel ID":step==="choose"?"Choose pixel that you want to sell":step==="confirm"?"Confirm pixel selection":step==="price"?"What price you want to set for that pixel?":step==="success"?"PIXEL SUCCESSFULLY LISTED":"Discard this draft?";
   return <>
     <div className={styles.actions}>
@@ -157,7 +158,7 @@ export default function MarketplaceActions({signedIn,ready,initialPixel,onListin
           <div className={styles.successIcon}><Check size={23}/></div>
           <p>Your pixel is now available for purchase on the TGP Marketplace.</p>
           <dl className={styles.details}><div><dt>Pixel ID</dt><dd>{pixelLabel(created.pixel)}</dd></div><div><dt>Selling price</dt><dd>{created.price===null?"Unavailable":money(created.price)}</dd></div><div><dt>Listing status</dt><dd>{created.active?"ACTIVE":"Created · details pending"}</dd></div></dl>
-          <div className={styles.footer}><button onClick={finish}>BACK TO MARKETPLACE</button><button className={styles.primary} onClick={()=>{const pixel=created.pixel;finish();onViewListing(pixel);}}>VIEW MY LISTING</button></div>
+          <div className={styles.footer}><button onClick={finish}>BACK TO MARKETPLACE</button><button onClick={()=>{const pixel=created.pixel;finish();onViewListing(pixel);}}>VIEW MY LISTING</button><button className={styles.primary} onClick={()=>{setId("");setPrice("");setSelected(null);setSearch("");setCreated(null);setPrevious(null);go("choose");}}>LIST ANOTHER PIXEL</button></div>
         </div>}
         {step==="discard"&&<div className={styles.form}><p>Your current selection and entered values will be cleared.</p>
           <div className={styles.footer}><button onClick={()=>{setStep(previous);setPrevious(null);}}>KEEP EDITING</button><button className={styles.primary} onClick={finish}>DISCARD</button></div></div>}
@@ -165,3 +166,4 @@ export default function MarketplaceActions({signedIn,ready,initialPixel,onListin
     </dialog>
   </>;
 }
+
