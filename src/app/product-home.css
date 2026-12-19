@@ -174,3 +174,34 @@ html[data-theme="light"] .public-nav .product-mark i{background:var(--ph-text)}
  .public-start{padding:0 7px;font-size:12px}
  .public-signin{font-size:12px}
 }
+@media(max-width:800px){
+ .public-nav-inner{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 6px;padding-top:max(6px,env(safe-area-inset-top));width:calc(100% - 24px)}
+ .public-nav .product-wordmark{min-width:0;font-size:clamp(10px,2.7vw,14px);gap:5px}
+ .public-nav-actions{gap:5px}
+ .public-theme{width:36px;height:40px}
+ .public-start{min-height:40px;padding:0 8px;font-size:12px}
+ .public-signin{display:grid;place-items:center;min-height:40px;font-size:12px;white-space:nowrap}
+ .public-nav nav{display:flex;grid-column:1/-1;grid-row:2;align-items:stretch;gap:2px;justify-content:space-between}
+ .public-nav nav a{flex:1;display:grid;place-items:center;min-height:44px;font-size:clamp(11px,3.2vw,15px);border-bottom:2px solid transparent;white-space:nowrap}
+ .public-nav nav a[aria-current="page"]{color:var(--ph-text);border-color:var(--ph-accent)}
+}
+
+.public-brand-short{display:none}
+.public-more{position:relative;color:var(--ph-muted);font-size:14px}
+.public-more summary{cursor:pointer;list-style:none;padding:10px 8px}
+.public-more summary::-webkit-details-marker{display:none}
+.public-more>div{position:absolute;right:0;top:100%;z-index:60;display:grid;min-width:145px;padding:5px;background:var(--ph-surface);border:1px solid var(--ph-line);border-radius:10px;box-shadow:0 12px 30px #0003}
+.public-nav .public-more>div a{display:block;padding:10px 12px;min-height:40px;white-space:nowrap;color:var(--ph-text)}
+.public-nav nav a[aria-current="page"]{color:var(--ph-text)}
+@media(max-width:800px){
+ .public-more summary{display:grid;place-items:center;min-height:44px;padding:0 8px;font-size:clamp(11px,3.2vw,15px)}
+}
+@media(max-width:360px){
+ .public-brand-full{display:none}.public-brand-short{display:inline}
+}
+
+.public-nav .public-more-statistics{display:none!important}
+@media(max-width:360px){
+ .public-nav nav>a:nth-of-type(4){display:none}
+ .public-nav .public-more-statistics{display:block!important}
+}

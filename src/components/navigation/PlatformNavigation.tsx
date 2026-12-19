@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Bell, ChartNoAxesCombined, CircleHelp, Compass, Home, Info, LayoutGrid, Search, Settings2, ShoppingCart, Sun, Moon, Monitor } from "lucide-react";
+import { Bell, ChartNoAxesCombined, CircleHelp, Compass, Home, Info, LayoutGrid, MoreHorizontal, Search, Settings2, ShoppingCart, Sun, Moon, Monitor } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import AccountNav from "@/components/navigation/AccountNav";
 import { useTheme, type ThemePreference } from "@/components/theme/ThemeProvider";
@@ -18,7 +18,8 @@ const secondary = [
   { href: "/about", label: "About", icon: Info },
   { href: "/help", label: "Help & Support", icon: CircleHelp },
 ];
-const mobileNavigation = primary;
+const mobileNavigation = primary.slice(0, 4);
+const moreNavigation = [primary[4], ...secondary, { href: "/settings", label: "Settings", icon: Settings2 }];
 const themeIcon = { dark: Moon, light: Sun, system: Monitor };
 
 export default function PlatformNavigation() {
@@ -28,6 +29,7 @@ export default function PlatformNavigation() {
   const [query, setQuery] = useState("");
   const [themeOpen, setThemeOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const ThemeIcon = themeIcon[theme];
   const authRoute = ["/welcome", "/signin", "/account-access", "/reset-password", "/auth/callback"].includes(pathname);
   if (authRoute) return null;
@@ -68,7 +70,13 @@ export default function PlatformNavigation() {
         <AccountNav />
       </div>
     </header>
-    <nav className="platform-bottom-nav" aria-label="Mobile navigation">{navLinks(mobileNavigation)}</nav>
+    <nav className="platform-bottom-nav" aria-label="Mobile navigation">
+      {navLinks(mobileNavigation)}
+      <div className="mobile-more" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setMoreOpen(false); }} onKeyDown={(event) => { if (event.key === "Escape") setMoreOpen(false); }}>
+        <button className="platform-link" aria-expanded={moreOpen} aria-label="More navigation" onClick={() => setMoreOpen(!moreOpen)}><MoreHorizontal size={21}/><span>More</span></button>
+        {moreOpen && <div className="mobile-more-menu" onClick={() => setMoreOpen(false)}>{navLinks(moreNavigation)}</div>}
+      </div>
+    </nav>
   </>;
 }
 

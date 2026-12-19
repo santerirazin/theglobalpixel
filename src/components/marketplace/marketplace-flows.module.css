@@ -31,6 +31,14 @@
 .error{padding:10px;border:1px solid #793d47;background:#351e28;border-radius:7px;color:#ffb8bf!important}
 .successIcon{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:#193b35;color:#72d9ba}
 @media(max-width:480px){.actions{gap:8px}.actions .primary{padding:0 10px;min-height:46px;font-size:12px;gap:7px}.actions .primary svg:last-child{display:none}.body{padding:17px;gap:13px}.footer button{flex:1}.dialog{max-height:90dvh}}
+@media(max-width:480px){
+ .dialog{max-height:calc(100dvh - max(24px,env(safe-area-inset-top)) - max(24px,env(safe-area-inset-bottom)));scroll-padding:16px}
+ .dialog input{font-size:16px;min-height:46px}
+ .close,.options button,.footer button,.collectionList button{min-height:44px}
+ .close{min-width:44px}
+ .options b,.options small,.collectionList small,.form label{font-size:14px}
+ .collectionList{max-height:min(210px,35dvh)}
+}
 @media(prefers-reduced-motion:no-preference){.dialog[open]{animation:appear .14s ease-out}@keyframes appear{from{opacity:.7;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}}
 
 /* Dialogs follow the active theme while primary buttons keep their white labels. */

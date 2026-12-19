@@ -6,7 +6,11 @@
     "dev": "next dev",
     "build": "next build",
     "lint": "eslint .",
-    "test": "node --experimental-strip-types --test tests/*.test.mjs"
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "typecheck": "tsc --noEmit --incremental false",
+    "qa": "npm run test && npm run lint && npm run typecheck",
+    "predev": "npm run qa",
+    "prebuild": "npm run qa"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.1",

@@ -19,4 +19,11 @@
 .detailActions{display:flex;gap:10px;flex-wrap:wrap}
 .detailActions a,.detailActions button{border:1px solid var(--line);background:var(--raised);border-radius:7px;padding:9px 13px;color:var(--text);text-decoration:none;cursor:pointer;font-size:14px}
 @media(max-width:480px){.card{grid-template-columns:54px minmax(0,1fr) auto;gap:9px;padding:9px}.preview{height:65px}.price{font-size:18px}.seller{font-size:11px}.copy strong{font-size:13px}.overline{font-size:9px}}
+@media(max-width:420px){
+ .card{grid-template-columns:54px minmax(0,1fr);gap:5px 10px}
+ .preview{grid-row:span 2;height:70px}
+ .price{grid-column:2;justify-self:end;white-space:normal;overflow-wrap:anywhere;max-width:100%}
+ .seller,.copy strong,.overline{font-size:14px}
+ .detailActions a,.detailActions button,.close{min-height:44px}
+}
 @media(prefers-reduced-motion:reduce){.card{transition:none}.card:hover,.card:focus-visible{transform:none}}
