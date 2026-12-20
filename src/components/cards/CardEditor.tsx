@@ -127,7 +127,7 @@ export default function CardEditor({id,wall,editing,onClose,onSave}:Props) {
         <button type="button" className={styles.secondary} disabled={links.length>=20} onClick={()=>setLinks([...links,{url:"",label:""}])}><Plus size={15}/> Add link</button>
       </div>
       <div className={styles.summary}><div><span>{editing?"Edit fee":"Card price"}</span><strong>{dollars(editing?EDIT_PRICE_CENTS:CARD_PRICE_CENTS)}</strong></div></div>
-      <p className={styles.muted}>You can edit your card's image and information at any time after purchase.</p>
+      <p className={styles.muted}>You can edit your card&apos;s image and information at any time after purchase.</p>
       {error&&<p role="alert" className={styles.error}>{error}</p>}
       <button className={styles.primary} disabled={busy} type="submit">{busy?"Preparing…":editing?"Preview edit":"Review purchase"}</button>
     </form>}
