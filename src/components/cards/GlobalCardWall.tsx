@@ -1,10 +1,11 @@
 "use client";
 
-import {useCallback, useEffect, useRef, useState, useId} from "react";
+import {useCallback, useEffect, useRef, useState, useId, type FormEvent} from "react";
 import Image from "next/image";
-import {ArrowUpRight, CircleCheck, X} from "lucide-react";
+import {ArrowUpRight, CircleCheck, Search, X} from "lucide-react";
 import {EMPTY_WALL, readWall, saveWallCard, type LocalCard, type LocalWall} from "@/lib/cards/local-store";
 import {topCards} from "@/lib/cards/ranking";
+import {parseCardNumber} from "@/lib/cards/geometry";
 import WallCamera, {type WallControls} from "./WallCamera";
 import CardEditor, {dollars, flag} from "./CardEditor";
 import styles from "./wall.module.css";
@@ -45,7 +46,21 @@ export default function GlobalCardWall() {
   const [selected,setSelected]=useState<number|null>(null);
   const [editor,setEditor]=useState<"purchase"|"edit"|null>(null);
   const [success,setSuccess]=useState(false);
+  const [query,setQuery]=useState("");
+  const [searchError,setSearchError]=useState("");
+  const [searchStatus,setSearchStatus]=useState("");
+  const searchInput=useRef<HTMLInputElement>(null);
+  const invalidInput=useRef(false);
   const camera=useRef<WallControls>(null);
+  function search(event:FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if(invalidInput.current){setSearchError("Use numbers only.");return;}
+    const result=parseCardNumber(query);
+    if(result.id===undefined){setSearchError(result.error);return;}
+    setSearchError("");setSelected(null);setSearchStatus("Navigating to card "+result.id.toLocaleString("en-US")+".");
+    if(window.matchMedia("(pointer: coarse)").matches)searchInput.current?.blur();
+    camera.current?.focusCard(result.id);
+  }
   useEffect(()=>{
     let active=true;
     const refresh=()=>void readWall().then(result=>{if(active){setWall(result);setLoaded(true);setError("");}})
@@ -67,6 +82,25 @@ export default function GlobalCardWall() {
   return <main className={styles.page}>
     <header className={styles.header}>
       <div className={styles.brand}><div className={styles.wordmark}>GLOBAL CARD WALL</div><div className={styles.tagline}>10,000 Cards. One Global Wall.</div></div>
+      <form className={styles.search} role="search" onSubmit={search} noValidate>
+        <div className={styles.searchControl}>
+          <button type="submit" className={styles.searchAction} aria-label="Find card"><Search size={19}/></button>
+          <label className={styles.srOnly} htmlFor="card-number-search">Card number</label>
+          <input ref={searchInput} id="card-number-search" type="text" inputMode="numeric" enterKeyHint="search" autoComplete="off"
+            placeholder="Find a card by number..." value={query} aria-invalid={!!searchError}
+            aria-describedby={searchError?"card-search-error":undefined}
+            onChange={event=>{
+              const value=event.target.value;
+              if(!/^[0-9]*$/.test(value)){invalidInput.current=true;setSearchError("Use numbers only.");return;}
+              invalidInput.current=false;
+              setQuery(value);setSearchError("");
+            }}/>
+          {query&&<button type="button" className={styles.searchAction} aria-label="Clear card number"
+            onClick={()=>{invalidInput.current=false;setQuery("");setSearchError("");searchInput.current?.focus();}}><X size={17}/></button>}
+        </div>
+        {searchError&&<span className={styles.searchError} id="card-search-error" role="alert">{searchError}</span>}
+        <span className={styles.srOnly} role="status">{searchStatus}</span>
+      </form>
       <div className={styles.wallet}><span className={styles.eyebrow}>DEMO CREDITS</span><strong>{wall.balance.toLocaleString()}</strong></div>
     </header>
     <section className={styles.wallArea} aria-label="Global Card Wall">

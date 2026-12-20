@@ -18,6 +18,8 @@ const WallCamera = forwardRef<WallControls, Props>(function WallCamera({card, se
   const initialized = useRef(false);
   const frame = useRef(0);
   const animation = useRef(0);
+  const highlightFrame = useRef(0);
+  const highlight = useRef<{id:number; started:number} | null>(null);
   const pattern = useRef<HTMLCanvasElement | null>(null);
   const image = useRef<ImageBitmap | null>(null);
   const data = useRef({card, selected});
@@ -59,8 +61,17 @@ const WallCamera = forwardRef<WallControls, Props>(function WallCamera({card, se
     ctx.scale(c.zoom,c.zoom);
     ctx.save();
     ctx.beginPath(); ctx.rect(0,0,WORLD_WIDTH,WORLD_HEIGHT); ctx.clip();
-    const fill = c.zoom*CARD_WIDTH>=24 && pattern.current && ctx.createPattern(pattern.current,"repeat");
+    const fill = c.zoom*CARD_WIDTH>=24 && c.zoom<.7 && pattern.current && ctx.createPattern(pattern.current,"repeat");
     if (fill) {ctx.fillStyle=fill;ctx.fillRect(0,0,WORLD_WIDTH,WORLD_HEIGHT);}
+    if(c.zoom>=.7) {
+      ctx.fillStyle="#fff";ctx.shadowColor="rgba(255,255,255,.25)";ctx.shadowBlur=3*c.zoom;
+      for(let row=Math.max(0,Math.floor(top/STEP_Y));row<Math.min(SIDE,Math.ceil(bottom/STEP_Y));row++) {
+        for(let col=Math.max(0,Math.floor(left/STEP_X));col<Math.min(SIDE,Math.ceil(right/STEP_X));col++) {
+          ctx.beginPath();ctx.roundRect(col*STEP_X+2,row*STEP_Y+2,CARD_WIDTH-4,CARD_HEIGHT-4,5);ctx.fill();
+        }
+      }
+      ctx.shadowBlur=0;
+    }
     if (c.zoom*CARD_WIDTH >= 16) {
       ctx.fillStyle="#333638";ctx.textAlign="center";ctx.textBaseline="middle";
       ctx.font="500 17px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif";
@@ -98,6 +109,24 @@ const WallCamera = forwardRef<WallControls, Props>(function WallCamera({card, se
       ctx.beginPath();ctx.roundRect(center.x-CARD_WIDTH/2+1,center.y-CARD_HEIGHT/2+1,CARD_WIDTH-2,CARD_HEIGHT-2,5);ctx.stroke();
     }
     ctx.restore();
+    const spot=highlight.current;
+    if(spot) {
+      const elapsed=performance.now()-spot.started;
+      const strength=reduced.current?1:Math.max(0,Math.min(1,(2200-elapsed)/650));
+      const p=cardCenter(spot.id);
+      ctx.save();ctx.translate(p.x,p.y);ctx.globalAlpha=strength;
+      ctx.shadowColor="rgba(255,255,255,.9)";ctx.shadowBlur=18*strength;
+      ctx.strokeStyle="#fff";ctx.lineWidth=2/c.zoom;
+      ctx.beginPath();ctx.roundRect(-CARD_WIDTH/2,-CARD_HEIGHT/2,CARD_WIDTH,CARD_HEIGHT,5);ctx.stroke();
+      ctx.shadowBlur=0;ctx.scale(1/c.zoom,1/c.zoom);
+      const label="Card #"+spot.id.toLocaleString("en-US");
+      ctx.font="600 12px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif";
+      const w=ctx.measureText(label).width+18, y=-CARD_HEIGHT*c.zoom/2-29;
+      ctx.fillStyle="#24252b";ctx.beginPath();ctx.roundRect(-w/2,y,w,22,8);ctx.fill();
+      ctx.strokeStyle="rgba(255,255,255,.7)";ctx.lineWidth=1;ctx.stroke();
+      ctx.fillStyle="#fff";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(label,0,y+11);
+      ctx.restore();
+    }
   }, []);
 
   const redraw = useCallback(()=>{
@@ -105,6 +134,19 @@ const WallCamera = forwardRef<WallControls, Props>(function WallCamera({card, se
     frame.current=requestAnimationFrame(()=>{frame.current=0;draw();});
   },[draw]);
   const stop = useCallback(()=>{if(animation.current)cancelAnimationFrame(animation.current);animation.current=0;},[]);
+  const clearHighlight=useCallback(()=>{
+    if(highlightFrame.current)cancelAnimationFrame(highlightFrame.current);
+    highlightFrame.current=0;highlight.current=null;redraw();
+  },[redraw]);
+  const showHighlight=useCallback((id:number)=>{
+    clearHighlight();highlight.current={id,started:performance.now()};
+    const tick=()=>{
+      if(!highlight.current)return;
+      if(performance.now()-highlight.current.started>=2200){clearHighlight();return;}
+      redraw();highlightFrame.current=requestAnimationFrame(tick);
+    };
+    highlightFrame.current=requestAnimationFrame(tick);redraw();
+  },[clearHighlight,redraw]);
   const setHover = useCallback((id:number|null)=>{
     if(hover.current===id)return;
     if(hoverFrame.current)cancelAnimationFrame(hoverFrame.current);
@@ -118,29 +160,30 @@ const WallCamera = forwardRef<WallControls, Props>(function WallCamera({card, se
     };
     hoverFrame.current=requestAnimationFrame(tick);
   },[redraw]);
-  const animate = useCallback((target:Camera, cinematic=false)=>{
-    stop();
+  const animate = useCallback((target:Camera, cinematic=false, onComplete?:()=>void)=>{
+    stop();clearHighlight();
     const start={...camera.current}, fit=overview(view.current);
-    if (reduced.current) {camera.current=clampCamera(target,view.current);redraw();return;}
-    const duration=cinematic?1850:180;
+    const viaOverview=cinematic&&start.zoom>fit.zoom*1.08;
+    if (reduced.current) {camera.current=clampCamera(target,view.current);redraw();onComplete?.();return;}
+    const duration=viaOverview?1850:cinematic?1200:180;
     let began=0;
     const tick=(time:number)=>{
       if(!began)began=time;
       const t=Math.min(1,(time-began)/duration);
-      const a=cinematic&&t<.42?start:cinematic?fit:start;
-      const b=cinematic&&t<.42?fit:target;
-      const raw=cinematic?(t<.42?t/.42:(t-.42)/.58):t;
+      const a=viaOverview&&t>=.42?fit:start;
+      const b=viaOverview&&t<.42?fit:target;
+      const raw=viaOverview?(t<.42?t/.42:(t-.42)/.58):t;
       const e=raw*raw*(3-2*raw);
       camera.current=clampCamera({x:a.x+(b.x-a.x)*e,y:a.y+(b.y-a.y)*e,zoom:Math.exp(Math.log(a.zoom)+(Math.log(b.zoom)-Math.log(a.zoom))*e)},view.current);
       redraw();
-      if(t<1)animation.current=requestAnimationFrame(tick);else animation.current=0;
+      if(t<1)animation.current=requestAnimationFrame(tick);else {animation.current=0;onComplete?.();}
     };
     animation.current=requestAnimationFrame(tick);
-  },[redraw,stop]);
+  },[redraw,stop,clearHighlight]);
   useImperativeHandle(ref,()=>({
-    focusCard(id) {const p=cardCenter(id);animate({...p,zoom:1.55},true);},
+    focusCard(id) {const p=cardCenter(id);animate({...p,zoom:1.55},true,()=>showHighlight(id));},
     reset() {animate(overview(view.current));}
-  }),[animate]);
+  }),[animate,showHighlight]);
 
   useEffect(()=>{
     data.current={card,selected};redraw();
@@ -175,13 +218,14 @@ const WallCamera = forwardRef<WallControls, Props>(function WallCamera({card, se
       el.width=Math.round(width*dpr);el.height=Math.round(height*dpr);
       if(!initialized.current){camera.current=overview(view.current);initialized.current=true;}
       else {
-        const ratio=camera.current.zoom/overview(previous).zoom;
-        camera.current=clampCamera({...camera.current,zoom:overview(view.current).zoom*ratio},view.current);
+        const oldFit=overview(previous).zoom;
+        const zoom=camera.current.zoom<=oldFit*1.08?overview(view.current).zoom:camera.current.zoom;
+        camera.current=clampCamera({...camera.current,zoom},view.current);
       }
       redraw();
     };
     const observer=new ResizeObserver(resize);observer.observe(container);resize();
-    return ()=>{observer.disconnect();stop();if(frame.current)cancelAnimationFrame(frame.current);if(hoverFrame.current)cancelAnimationFrame(hoverFrame.current);frame.current=0;};
+    return ()=>{observer.disconnect();stop();if(frame.current)cancelAnimationFrame(frame.current);if(hoverFrame.current)cancelAnimationFrame(hoverFrame.current);if(highlightFrame.current)cancelAnimationFrame(highlightFrame.current);frame.current=0;};
   },[redraw,stop]);
   useEffect(()=>{
     const el=canvas.current;if(!el)return;
@@ -204,7 +248,7 @@ const WallCamera = forwardRef<WallControls, Props>(function WallCamera({card, se
     return cardAt(c.x+(p.x-v.width/2)/c.zoom,c.y+(p.y-v.height/2)/c.zoom);
   }
   function down(event:React.PointerEvent<HTMLCanvasElement>) {
-    stop();const p=localPoint(event);
+    stop();clearHighlight();const p=localPoint(event);
     event.currentTarget.setPointerCapture(event.pointerId);
     pointers.current.set(event.pointerId,p);
     if(pointers.current.size===1)gesture.current={start:p,moved:false};

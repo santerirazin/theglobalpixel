@@ -10,6 +10,15 @@ export const WORLD_HEIGHT = SIDE * STEP_Y - GAP;
 export const START_CREDITS = 10_000;
 export const MIN_CREDITS = 199;
 
+export type CardSearchResult = {id:number; error?:never} | {id?:never; error:string};
+export function parseCardNumber(value:string):CardSearchResult {
+  if(!value) return {error:"Enter a card number."};
+  if(!/^[0-9]+$/.test(value)) return {error:"Use numbers only."};
+  const id=Number(value);
+  if(!Number.isSafeInteger(id)||id<1||id>CARD_COUNT) return {error:"Enter a number from 1 to 10,000."};
+  return {id};
+}
+
 export type Camera = {x: number; y: number; zoom: number};
 export type Viewport = {width: number; height: number};
 export function overview(view: Viewport): Camera {
