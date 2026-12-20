@@ -104,13 +104,13 @@ export default function GlobalCardWall() {
   function choose() {setSelected(null);setChoosing(true);camera.current?.reset();}
   return <main className={styles.page}>
     <header className={styles.header}>
-      <div className={styles.brand}><div className={styles.wordmark}>GLOBAL CARD WALL</div><div className={styles.tagline}>10,000 Cards. One Global Wall.</div></div>
+      <button className={styles.brand} onClick={()=>{setSelected(null);setChoosing(false);camera.current?.reset();}} aria-label="Global Card Wall, show the whole wall"><span className={styles.wordmark}>Global Card Wall</span></button>
       <form className={styles.search} role="search" onSubmit={search} noValidate>
         <div className={styles.searchControl}>
           <button type="submit" className={styles.searchAction} aria-label="Find card"><Search size={18}/></button>
           <label className={styles.srOnly} htmlFor="card-number-search">Card number</label>
           <input ref={searchInput} id="card-number-search" type="text" inputMode="numeric" enterKeyHint="search" autoComplete="off"
-            placeholder="Find a card by number..." value={query} aria-invalid={!!searchError}
+            placeholder="Search card number" value={query} aria-invalid={!!searchError}
             aria-describedby={searchError?"card-search-error":undefined}
             onChange={event=>{
               const value=event.target.value;
@@ -127,6 +127,7 @@ export default function GlobalCardWall() {
     </header>
     <section className={styles.wallArea} aria-label="Global Card Wall">
       <WallCamera ref={camera} cards={cards} selected={selected} onSelect={id=>{setSelected(id);setChoosing(false);}}/>
+      {!choosing&&selected===null&&<div className={styles.wallInfo}><p>There are only 10,000 places on this global wall. <strong>Choose yours.</strong></p><span>{(10000-cards.length).toLocaleString("en-US")} available</span></div>}
       {choosing&&selected===null&&<div className={styles.hint}>Select an available card <button className={styles.iconButton} onClick={()=>setChoosing(false)} aria-label="Dismiss"><X size={16}/></button></div>}
       {selected!==null&&!editor&&<aside className={styles.selection} aria-label="Selected card">
         <div className={styles.selectionHead}><div><div className={styles.eyebrow}>Card details</div><h2>#{selected.toLocaleString("en-US")}</h2></div>
@@ -141,7 +142,7 @@ export default function GlobalCardWall() {
       {sampleMode&&<div className={styles.sampleLabel}>Sample preview</div>}
     </section>
     <footer className={styles.footer}>
-      <div className={styles.footerBrand}><span className={styles.footerMark}>GLOBAL CARD WALL</span><span className={styles.tagline}>10,000 Cards. One Global Wall.</span></div>
+      <div className={styles.footerBrand}><span className={styles.footerMark}>Global Card Wall</span><span className={styles.tagline}>10,000 Cards. One Global Wall.</span></div>
       <nav className={styles.footerLinks} aria-label="Information">{(["About","Terms","Privacy","Contact"] as Info[]).map(item=><button key={item} onClick={()=>setInfo(item)}>{item}</button>)}</nav>
     </footer>
     {editor&&selected!==null&&<CardEditor key={editor+selected} id={selected} wall={wall} editing={editor==="edit"}
