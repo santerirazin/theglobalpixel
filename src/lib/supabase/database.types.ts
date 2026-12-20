@@ -33,6 +33,11 @@ export type Database = {
       my_pixel_history: { Args: Record<PropertyKey, never>; Returns: { id: number; pixel_id: number; direction: "received" | "transferred"; previous_owner_exists: boolean; created_at: string }[] };
     };
     Tables: {
+      published_wall_cards: Table<
+        { card_number: number; name: string; information: string; country_code: string | null; links: Json; image_data: string; thumbnail_data: string; purchased_at: string; updated_at: string },
+        { card_number: number; name: string; information?: string; country_code?: string | null; links?: Json; image_data: string; thumbnail_data: string; purchased_at?: string; updated_at?: string },
+        { name?: string; information?: string; country_code?: string | null; links?: Json; image_data?: string; thumbnail_data?: string; updated_at?: string }
+      >;
       profiles: Table<
         { id: string; username: string; avatar_url: string | null; created_at: string },
         { id: string; username: string; avatar_url?: string | null; created_at?: string },

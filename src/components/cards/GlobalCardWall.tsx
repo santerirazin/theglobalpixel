@@ -3,7 +3,8 @@
 import {useCallback, useEffect, useMemo, useRef, useState, type FormEvent} from "react";
 import Image from "next/image";
 import {ArrowUpRight, Check, Search, X} from "lucide-react";
-import {EMPTY_WALL, readWall, saveWallCard, type LocalCard, type LocalWall} from "@/lib/cards/local-store";
+import {EMPTY_WALL, type LocalCard, type LocalWall} from "@/lib/cards/local-store";
+import {readSharedCards, readSharedImage, publishSharedCard} from "@/lib/cards/shared-store";
 import {CARD_PRICE_CENTS} from "@/lib/cards/wall-state";
 import {parseCardNumber} from "@/lib/cards/geometry";
 import {makeSampleCards} from "@/lib/cards/sample-cards";
@@ -15,23 +16,27 @@ type Info = "About" | "Terms" | "Privacy" | "Contact";
 const infoCopy:Record<Info,string> = {
   About:"The Global Card Wall is a digital wall of 10,000 numbered places. Choose an available card, add your image and share the details you want visitors to see.",
   Terms:"A card costs $5.00 in this prototype. Each numbered card can be purchased once, and each saved edit costs $1.00. Payments are simulated; no money is collected.",
-  Privacy:"This prototype saves cards in this browser on this device. Information you add to a card is shown when the card is opened here. Only include details you want to display.",
+  Privacy:"Published cards are stored in the shared wall and can be viewed on other devices. Only include information you want to display publicly.",
   Contact:"This prototype does not have a contact service yet. You can find the project and its development history on GitHub."
 };
 
-function CardDetail({card,sample,onEdit}:{card:LocalCard;sample:boolean;onEdit:()=>void}) {
+function CardDetail({card,sample}:{card:LocalCard;sample:boolean}) {
   const [url,setUrl]=useState("");
   useEffect(()=>{
-    const objectUrl=URL.createObjectURL(card.image);setUrl(objectUrl);
-    return ()=>URL.revokeObjectURL(objectUrl);
-  },[card.image]);
+    let active=true;
+    let objectUrl="";
+    const show=(image:Blob)=>{if(!active)return; if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=URL.createObjectURL(image);setUrl(objectUrl);};
+    show(card.image);
+    if(!sample)void readSharedImage(card.id).then(show).catch(()=>{});
+    return ()=>{active=false;if(objectUrl)URL.revokeObjectURL(objectUrl);};
+  },[card.image,card.id,sample]);
   return <div className={styles.detail}>
     {url&&<div className={styles.previewLarge}><Image src={url} alt={card.name} fill unoptimized/></div>}
     <h3>{card.name}</h3>
     {card.country&&<p className={styles.muted}>{flag(card.country)}</p>}
     {card.information&&<p className={styles.detailText}>{card.information}</p>}
     {card.links.length>0&&<div className={styles.detailLinks}>{card.links.map((link,index)=><a key={index} href={link.url} target="_blank" rel="noopener noreferrer">{link.label||link.url} <ArrowUpRight size={14}/></a>)}</div>}
-    {sample?<p className={styles.muted}>Sample card</p>:<button className={styles.secondary} onClick={onEdit}>Edit card</button>}
+    {sample&&<p className={styles.muted}>Sample card</p>}
   </div>;
 }
 
@@ -78,10 +83,11 @@ export default function GlobalCardWall() {
   }
   useEffect(()=>{
     let active=true;
-    const refresh=()=>void readWall().then(result=>{if(active){setWall(result);setLoaded(true);setError("");}})
-      .catch(()=>{if(active){setLoaded(true);setError("Local storage is unavailable. Purchases cannot be saved.");}});
+    const refresh=()=>void readSharedCards().then(cards=>{if(active){setWall({...EMPTY_WALL,cards});setLoaded(true);setError("");}})
+      .catch(()=>{if(active){setLoaded(true);setError("Shared wall unavailable. Check the Supabase connection and migration.");}});
     refresh();window.addEventListener("focus",refresh);
-    return ()=>{active=false;window.removeEventListener("focus",refresh);};
+    const timer=window.setInterval(refresh,60000);
+    return ()=>{active=false;window.clearInterval(timer);window.removeEventListener("focus",refresh);};
   },[]);
   useEffect(()=>{
     if(!success)return;
@@ -89,11 +95,10 @@ export default function GlobalCardWall() {
     return ()=>window.clearTimeout(timer);
   },[success]);
   const save=useCallback(async(card:LocalCard)=>{
-    const editing=editor==="edit";
-    const result=await saveWallCard(card,editing);
-    setWall(result);setEditor(null);setSelected(null);setChoosing(false);
-    setSuccess(editing?"Edit saved locally · $1.00 simulated":"Card saved locally · $5.00 simulated");setError("");
-  },[editor]);
+    const cards=await publishSharedCard(card);
+    setWall({...EMPTY_WALL,cards});setEditor(null);setSelected(null);setChoosing(false);
+    setSuccess("Card published · $5.00 simulated");setError("");
+  },[]);
   async function toggleSamples() {
     if(!sampleMode&&!samples.length) {
       try {setSamples(await makeSampleCards());}
@@ -132,7 +137,7 @@ export default function GlobalCardWall() {
       {selected!==null&&!editor&&<aside className={styles.selection} aria-label="Selected card">
         <div className={styles.selectionHead}><div><div className={styles.eyebrow}>Card details</div><h2>#{selected.toLocaleString("en-US")}</h2></div>
           <button className={styles.iconButton} aria-label="Close selection" onClick={()=>setSelected(null)}><X size={18}/></button></div>
-        {selectedCard?<CardDetail card={selectedCard} sample={isSample} onEdit={()=>setEditor("edit")}/>:<>
+        {selectedCard?<CardDetail card={selectedCard} sample={isSample}/>:<>
           <div className={styles.summary}><div><span>Price</span><strong>{dollars(CARD_PRICE_CENTS)}</strong></div></div>
           <button className={styles.primary} disabled={!loaded||!!error} onClick={()=>setEditor("purchase")}>Buy card</button>
         </>}
