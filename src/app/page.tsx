@@ -1,7 +1,5 @@
-import GlobalCards from "@/components/cards/GlobalCards";
-
-export const metadata = {title: "The Global Cards"};
+import GlobalCardWall from "@/components/cards/GlobalCardWall";
 
 export default function Home() {
-  return <GlobalCards/>;
+  return <GlobalCardWall/>;
 }

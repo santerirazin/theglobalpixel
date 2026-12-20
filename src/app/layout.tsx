@@ -1,18 +1,22 @@
 import type { Metadata } from "next";
-import "./globals.css";
-import "./premium-ui.css";
-import { ThemeProvider } from "@/components/theme/ThemeProvider";
+import "./wall-base.css";
 import PlatformExperience from "@/components/platform/PlatformExperience";
 
 export const metadata: Metadata = {
-  title: "The Global Cards",
-  description: "A digital wall of 10,000 individual cards.",
+  title: "GLOBAL CARD WALL — 10,000 Cards. One Global Wall.",
+  description: "Explore a wall of 10,000 individual digital cards.",
+  openGraph: {
+    title: "GLOBAL CARD WALL — 10,000 Cards. One Global Wall.",
+    description: "Explore a wall of 10,000 individual digital cards.",
+    url: "https://globalcardwall.com",
+    siteName: "GLOBAL CARD WALL",
+  },
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body><ThemeProvider><PlatformExperience>{children}</PlatformExperience></ThemeProvider></body>
+      <body><PlatformExperience>{children}</PlatformExperience></body>
     </html>
   );
 }
