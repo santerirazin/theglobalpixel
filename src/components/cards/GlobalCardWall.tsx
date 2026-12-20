@@ -2,7 +2,8 @@
 
 import {useCallback, useEffect, useMemo, useRef, useState, type FormEvent} from "react";
 import Image from "next/image";
-import {ArrowUpRight, Check, Search, X} from "lucide-react";
+import Link from "next/link";
+import {Check, Search, X} from "lucide-react";
 import {EMPTY_WALL, type LocalCard, type LocalWall} from "@/lib/cards/local-store";
 import {readSharedCards, readSharedImage, publishSharedCard, updateSharedCard, createEditingCode} from "@/lib/cards/shared-store";
 import {createClient} from "@/lib/supabase/client";
@@ -14,24 +15,16 @@ import CardEditor, {dollars} from "./CardEditor";
 import CountryFlag from "./CountryFlag";
 import styles from "./wall.module.css";
 
-type Info = "About" | "Terms" | "Privacy" | "Contact";
-const infoCopy:Record<Info,string> = {
-  About:"The Global Card Wall is a digital wall of 10,000 numbered places. Choose an available card, add your image and share the details you want visitors to see.",
-  Terms:"A card costs $5.00 in this prototype. Each numbered card can be purchased once, and each saved edit costs $1.00. Payments are simulated; no money is collected.",
-  Privacy:"Published cards are stored in the shared wall and can be viewed on other devices. Only include information you want to display publicly.",
-  Contact:"This prototype does not have a contact service yet. You can find the project and its development history on GitHub."
-};
-
-function CardDetail({card,sample,preview,onEdit}:{card:LocalCard;sample:boolean;preview:boolean;onEdit:()=>void}) {
+function CardDetail({card,sample,onEdit}:{card:LocalCard;sample:boolean;onEdit:()=>void}) {
   const [url,setUrl]=useState("");
   useEffect(()=>{
     let active=true;
     let objectUrl="";
     const show=(image:Blob)=>{if(!active)return; if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=URL.createObjectURL(image);setUrl(objectUrl);};
     show(card.image);
-    if(!sample&&!preview)void readSharedImage(card.id).then(show).catch(()=>{});
+    if(!sample)void readSharedImage(card.id).then(show).catch(()=>{});
     return ()=>{active=false;if(objectUrl)URL.revokeObjectURL(objectUrl);};
-  },[card.image,card.id,sample,preview]);
+  },[card.image,card.id,sample]);
   return <div className={styles.detail}>
     {url&&<div className={styles.previewLarge}><Image src={url} alt={card.name} fill unoptimized/></div>}
     <h3>{card.name}</h3>
@@ -40,18 +33,6 @@ function CardDetail({card,sample,preview,onEdit}:{card:LocalCard;sample:boolean;
     {card.links.length>0&&<div className={styles.detailLinks}>{card.links.map((link,index)=><a key={index} href={link.url} target="_blank" rel="noopener noreferrer">{link.label||link.url} <ArrowUpRight size={14}/></a>)}</div>}
     {sample?<p className={styles.muted}>Sample card</p>:<button className={styles.secondary} onClick={onEdit}>Edit card</button>}
   </div>;
-}
-
-function InfoDialog({section,onClose,onSamples,sampleMode}:{section:Info;onClose:()=>void;onSamples:()=>void;sampleMode:boolean}) {
-  const dialog=useRef<HTMLDialogElement>(null);
-  useEffect(()=>{const el=dialog.current;el?.showModal();return ()=>el?.close();},[]);
-  return <dialog ref={dialog} className={styles.dialog} onCancel={e=>{e.preventDefault();onClose();}}>
-    <div className={styles.dialogHead}><h2>{section}</h2><button className={styles.iconButton} onClick={onClose} aria-label="Close"><X size={20}/></button></div>
-    <div className={styles.form}><p className={styles.detailText}>{infoCopy[section]}</p>
-      {section==="About"&&<button className={styles.secondary} onClick={onSamples}>{sampleMode?"Hide sample cards":"Preview sample cards"}</button>}
-      {section==="Contact"&&<a className={styles.secondary} href="https://github.com/santerirazin/theglobalpixel" target="_blank" rel="noopener noreferrer">Open project on GitHub <ArrowUpRight size={15}/></a>}
-    </div>
-  </dialog>;
 }
 
 export default function GlobalCardWall() {
@@ -66,15 +47,13 @@ export default function GlobalCardWall() {
   const [editSession,setEditSession]=useState("");
   const [verifyError,setVerifyError]=useState("");
   const [verifying,setVerifying]=useState(false);
-  const [previewId,setPreviewId]=useState<number|null>(null);
+  const [samples,setSamples]=useState<LocalCard[]>([]);
+  const [sampleMode,setSampleMode]=useState(false);
   const [success,setSuccess]=useState("");
   const [query,setQuery]=useState("");
   const [searchError,setSearchError]=useState("");
   const [searchStatus,setSearchStatus]=useState("");
   const [choosing,setChoosing]=useState(false);
-  const [info,setInfo]=useState<Info|null>(null);
-  const [samples,setSamples]=useState<LocalCard[]>([]);
-  const [sampleMode,setSampleMode]=useState(false);
   const searchInput=useRef<HTMLInputElement>(null);
   const camera=useRef<WallControls>(null);
   const verifyDialog=useRef<HTMLDialogElement>(null);
@@ -137,9 +116,9 @@ export default function GlobalCardWall() {
   async function toggleSamples() {
     if(!sampleMode&&!samples.length) {
       try {setSamples(await makeSampleCards());}
-      catch {setError("Sample cards could not be prepared.");setInfo(null);return;}
+      catch {setError("Sample cards could not be prepared.");return;}
     }
-    setSampleMode(!sampleMode);setSelected(null);setInfo(null);
+    setSampleMode(!sampleMode);setSelected(null);
   }
   function choose() {setSelected(null);setChoosing(true);camera.current?.reset();}
   return <main className={styles.page}>
@@ -172,7 +151,7 @@ export default function GlobalCardWall() {
       {selected!==null&&!editor&&<aside className={styles.selection} aria-label="Selected card">
         <div className={styles.selectionHead}><div><div className={styles.eyebrow}>Card details</div><h2>#{selected.toLocaleString("en-US")}</h2></div>
           <button className={styles.iconButton} aria-label="Close selection" onClick={()=>setSelected(null)}><X size={18}/></button></div>
-        {selectedCard?<CardDetail card={selectedCard} sample={isSample} preview={previewId===selectedCard.id} onEdit={()=>{setVerifyCard(selectedCard);setEditCode("");setVerifyError("");}}/>:<>
+        {selectedCard?<CardDetail card={selectedCard} sample={isSample} onEdit={()=>{setVerifyCard(selectedCard);setEditCode("");setVerifyError("");}}/>:<>
           <div className={styles.summary}><div><span>Price</span><strong>{dollars(CARD_PRICE_CENTS)}</strong></div></div>
           <button className={styles.primary} disabled={!loaded||!!error} onClick={()=>setEditor("purchase")}>Buy card</button>
         </>}
@@ -193,11 +172,10 @@ export default function GlobalCardWall() {
     </dialog>}
     <footer className={styles.footer}>
       <div className={styles.footerBrand}><span className={styles.footerMark}>Global Card Wall</span><span className={styles.tagline}>10,000 Cards. One Global Wall.</span></div>
-      <nav className={styles.footerLinks} aria-label="Information">{(["About","Terms","Privacy","Contact"] as Info[]).map(item=><button key={item} onClick={()=>setInfo(item)}>{item}</button>)}</nav>
+      <nav className={styles.footerLinks} aria-label="Guides"><Link href="/about/">About</Link><Link href="/help/">FAQ</Link><button onClick={()=>void toggleSamples()}>{sampleMode?"Hide samples":"Preview samples"}</button></nav>
     </footer>
     {editor&&selected!==null&&<CardEditor key={editor+selected} id={selected}
       wall={editor==="edit"&&editCard?{...wall,cards:wall.cards.map(c=>c.id===editCard.id?editCard:c)}:wall} editing={editor==="edit"}
       onClose={()=>{setEditor(null);setEditCard(null);}} onSave={save}/>}
-    {info&&<InfoDialog section={info} onClose={()=>setInfo(null)} onSamples={()=>void toggleSamples()} sampleMode={sampleMode}/>}
   </main>;
 }

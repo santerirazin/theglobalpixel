@@ -2,7 +2,7 @@
 .product-home,.public-nav,.product-contact{
  --ph-bg:#10151d;--ph-surface:#18212c;--ph-raised:#202c3a;--ph-text:#f2f6fc;--ph-muted:#aab8ca;
  --ph-line:#304051;--ph-accent:#a8c9ff;--ph-primary:#b8d2ff;--ph-ink:#14233b;
- color:var(--ph-text);font-family:Inter,Arial,sans-serif;
+ color:var(--ph-text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Segoe UI",sans-serif;
 }
 html[data-theme="light"] .product-home,html[data-theme="light"] .public-nav,html[data-theme="light"] .product-contact{
  --ph-bg:#f5f7fb;--ph-surface:#fff;--ph-raised:#eaf0f8;--ph-text:#182436;--ph-muted:#4b5c73;

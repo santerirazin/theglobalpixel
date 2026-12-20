@@ -67,7 +67,9 @@
 .footer{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px clamp(18px,3.3vw,54px);border-top:1px solid var(--line);background:#101012}
 .footerMark{font-size:13px}.footer .tagline{font-size:11px}
 .footerLinks{display:flex;align-items:center;gap:clamp(9px,2vw,28px)}
+.footerLinks a{color:var(--muted);font-size:13px;padding:6px 0}
 .footerLinks button{border:0;background:transparent;color:var(--muted);font-size:13px;padding:6px 0}
+.footerLinks a:hover{color:white}
 .footerLinks button:hover{color:white}
 .dialog{position:fixed;inset:50% auto auto 50%;transform:translate(-50%,-50%);margin:0;color:var(--text);border-radius:20px;padding:22px;width:min(510px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto}
 .dialog::backdrop{background:rgba(0,0,0,.72);backdrop-filter:blur(5px)}
@@ -118,7 +120,7 @@
   .headerAction .primary{min-height:34px;padding:7px 12px;font-size:13px}
   .searchControl{min-height:38px}.searchControl input{font-size:16px}.searchAction{width:32px;height:32px}
   .footer{padding:8px 13px;gap:7px;flex-wrap:wrap}
-  .footerMark{font-size:11px}.footer .tagline{font-size:10px}.footerLinks{gap:13px}.footerLinks button{font-size:12px}
+  .footerMark{font-size:11px}.footer .tagline{font-size:10px}.footerLinks{gap:13px}.footerLinks a,.footerLinks button{font-size:12px}
   .selection{top:10px;right:10px;padding:12px;width:min(270px,calc(100% - 20px))}
   .controls{bottom:10px;right:10px}.dialog{padding:15px;border-radius:16px}.dialog h2{font-size:22px}
   .field input,.field select,.field textarea,.linkRow input{font-size:16px}
@@ -146,7 +148,7 @@
 .controls{flex-direction:column;right:24px;bottom:24px;border-radius:14px;padding:4px;background:#1a1a1d}
 .controls button{border-radius:8px}
 .controls button+button{border-top:1px solid #353539}
-.wallInfo{position:absolute;z-index:1;left:24px;bottom:24px;width:min(340px,calc(100% - 100px));padding:14px 16px;border:1px solid #333338;border-radius:16px;background:rgba(35,35,39,.94);color:#b4b4bd;box-shadow:0 6px 24px #0005;font-size:14px;line-height:1.45;pointer-events:none}
+.wallInfo{position:absolute;z-index:1;left:24px;bottom:24px;width:min(340px,calc(100% - 100px));padding:14px 16px;border:1px solid rgba(255,255,255,.15);border-radius:16px;background:rgba(35,35,39,.76);color:#b4b4bd;box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 8px 28px #0006;backdrop-filter:blur(24px) saturate(135%);-webkit-backdrop-filter:blur(24px) saturate(135%);font-size:14px;line-height:1.45;pointer-events:none}
 .wallInfo p{margin:0 0 3px}.wallInfo strong{font-weight:550;color:#f5f5f7}.wallInfo span{font-size:12px;color:#91919b}
 .footer{min-height:44px;background:#050505;border-color:#222;padding:8px 24px}
 .footerBrand{display:flex;align-items:center;gap:8px}.footerMark{letter-spacing:0;font-size:13px;font-weight:550}
