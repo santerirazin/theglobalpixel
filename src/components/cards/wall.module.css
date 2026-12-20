@@ -124,6 +124,10 @@
   .field input,.field select,.field textarea,.linkRow input{font-size:16px}
 }
 @media(prefers-reduced-motion:reduce){.page *,.page *::before,.page *::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+.countryFlag{display:inline-flex;align-items:center;gap:8px;color:#c5c5ce;font-size:13px}
+.countryFlag img{width:24px;height:16px;object-fit:cover;border-radius:3px;box-shadow:0 0 0 1px #ffffff30}
+.emojiPicker{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+.emojiPicker button{background:#242429;border:1px solid var(--line);border-radius:8px;width:36px;height:36px;font-size:19px}
 .page{background:#050505}
 .header{min-height:60px;padding:10px 24px;gap:16px;background:#050505;border-color:#222}
 .brand{border:0;background:transparent;color:#f5f5f7;text-align:left;padding:0;justify-self:start}

@@ -9,7 +9,8 @@ import {CARD_PRICE_CENTS} from "@/lib/cards/wall-state";
 import {parseCardNumber} from "@/lib/cards/geometry";
 import {makeSampleCards} from "@/lib/cards/sample-cards";
 import WallCamera, {type WallControls} from "./WallCamera";
-import CardEditor, {dollars, flag} from "./CardEditor";
+import CardEditor, {dollars} from "./CardEditor";
+import CountryFlag from "./CountryFlag";
 import styles from "./wall.module.css";
 
 type Info = "About" | "Terms" | "Privacy" | "Contact";
@@ -33,7 +34,7 @@ function CardDetail({card,sample}:{card:LocalCard;sample:boolean}) {
   return <div className={styles.detail}>
     {url&&<div className={styles.previewLarge}><Image src={url} alt={card.name} fill unoptimized/></div>}
     <h3>{card.name}</h3>
-    {card.country&&<p className={styles.muted}>{flag(card.country)}</p>}
+    {card.country&&<CountryFlag key={card.country} code={card.country}/>}
     {card.information&&<p className={styles.detailText}>{card.information}</p>}
     {card.links.length>0&&<div className={styles.detailLinks}>{card.links.map((link,index)=><a key={index} href={link.url} target="_blank" rel="noopener noreferrer">{link.label||link.url} <ArrowUpRight size={14}/></a>)}</div>}
     {sample&&<p className={styles.muted}>Sample card</p>}
