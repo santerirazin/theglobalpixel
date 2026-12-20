@@ -1,8 +1,7 @@
-import {Suspense} from "react";
-import PixelMap from "@/components/pixel-map/PixelMap";
+import GlobalCards from "@/components/cards/GlobalCards";
 
-export const metadata = {title: "Map — The Global Pixel"};
+export const metadata = {title: "The Global Cards"};
 
 export default function Home() {
-  return <main className="explore-page"><Suspense fallback={null}><PixelMap mapOnly/></Suspense></main>;
+  return <GlobalCards/>;
 }

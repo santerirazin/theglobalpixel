@@ -1,0 +1,108 @@
+.page {
+  min-height:100dvh;
+  background:#f6f5f2;
+  color:#242522;
+  padding:clamp(16px,3vw,48px);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+}
+.layout {
+  max-width:1800px;
+  margin:0 auto;
+  display:grid;
+  grid-template-columns:minmax(0,1fr) 260px;
+  gap:clamp(16px,2.4vw,36px);
+  align-items:start;
+}
+.main {min-width:0}
+.header {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  margin-bottom:22px;
+}
+.identity {display:flex;align-items:center;gap:12px;min-width:0}
+.identity h1 {margin:0;font-size:clamp(22px,2.7vw,38px);font-weight:600;letter-spacing:-.055em;line-height:1.15}
+.identity .cardMark {width:27px;height:24px;color:#30332e;flex:none}
+.cardMark {stroke:currentColor;stroke-width:1.5}
+.buy,.secondary {
+  display:inline-flex;align-items:center;justify-content:center;gap:10px;
+  min-height:44px;padding:0 16px;border-radius:8px;
+  font:inherit;font-weight:600;font-size:15px;cursor:pointer;text-decoration:none;
+}
+.buy {background:#292c27;color:#fff;border:1px solid #292c27;white-space:nowrap}
+.buy:hover {background:#41463d}
+.secondary {background:transparent;color:#292c27;border:1px solid #d5d6d0}
+.wall {
+  height:calc(100dvh - clamp(32px,6vw,96px) - 74px);
+  min-height:360px;
+  overflow:auto;
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+  scrollbar-color:#c5c6bf transparent;
+  border-radius:8px;
+}
+.spacer {position:relative;width:100%}
+.grid {position:absolute;left:0;right:0;display:grid}
+.tile,.preview {
+  display:grid;place-items:center;
+  background:#e9e9e3;
+  color:#a2a59a;
+  border:1px solid #d8d9d1;
+  border-radius:6px;
+}
+.tile {width:100%;height:100%;padding:0;overflow:hidden;cursor:pointer;transition:background .15s,border-color .15s}
+.artwork {width:100%;height:100%;object-fit:cover;display:block}
+.tile .cardMark {width:27%;max-width:38px;min-width:18px;height:auto}
+.tile:hover {background:#dedfd6;border-color:#aaa99e;color:#72766b}
+.tile:focus-visible,.buy:focus-visible,.secondary:focus-visible,.wall:focus-visible {
+  outline:2px solid #526854;outline-offset:2px;
+}
+.leaderboard {
+  border:1px solid #d9dad3;border-radius:10px;background:#fff;
+  padding:20px;min-width:0;
+}
+.leaderboard h2 {margin:0;padding-bottom:15px;border-bottom:1px solid #e4e4de;font-size:15px;font-weight:650;letter-spacing:.07em;text-transform:uppercase}
+.leaderboard p {margin:16px 0 0;color:#666a61;font-size:14px;line-height:1.5}
+.ranking {list-style:none;padding:0;margin:0;max-height:65dvh;overflow:auto}
+.ranking li {display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:8px;align-items:center;padding:11px 0;border-bottom:1px solid #e4e4de;font-size:13px}
+.ranking li span:nth-child(2) {overflow-wrap:anywhere}
+.ranking strong {font-variant-numeric:tabular-nums;font-weight:600}
+.topRank {font-weight:700;color:#343e32}
+.rank {color:#76796f}
+.selectionBar {display:flex;justify-content:space-between;align-items:center;margin:-8px 0 12px;font-size:14px}
+.selectionBar button,.textButton {border:0;background:none;color:#414b3e;font:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.dialog {
+  width:min(440px,calc(100% - 24px));max-height:calc(100dvh - 32px);overflow:auto;
+  padding:0;border:1px solid #d9dad3;border-radius:14px;
+  background:#fff;color:#242522;
+}
+.dialog::backdrop {background:#23251e88}
+.dialogBody {position:relative;display:grid;gap:14px;padding:24px}
+.dialogBody h2 {margin:0;padding-right:32px;font-size:25px;letter-spacing:-.04em}
+.dialogBody p {margin:0;color:#62665d;font-size:15px;line-height:1.5}
+.close {position:absolute;right:12px;top:12px;width:40px;height:40px;display:grid;place-items:center;border:0;border-radius:8px;background:#f0f0eb;color:#35382f;cursor:pointer}
+.dialogActions {display:flex;gap:8px;flex-wrap:wrap}
+.textButton {justify-self:start;padding:6px 0;font-size:14px}
+.preview {width:100%;aspect-ratio:1.6;overflow:hidden}
+.preview .cardMark {width:48px;height:auto}
+.amount {display:grid;gap:6px;font-size:14px;font-weight:600}
+.amount input {width:100%;min-height:44px;border:1px solid #c8cbc2;border-radius:7px;padding:0 12px;color:#242522;background:#fff;font:inherit;font-size:16px}
+@media(max-width:900px) {
+  .layout {grid-template-columns: minmax(0,1fr) 215px}
+  .leaderboard {padding:16px}
+}
+@media(max-width:700px) {
+  .layout {grid-template-columns:minmax(0,1fr)}
+  .header {margin-bottom:14px}
+  .identity {gap:8px}
+  .identity .cardMark {width:21px;height:20px}
+  .buy,.secondary {padding:0 12px}
+  .wall {height:60dvh;min-height:300px}
+}
+@media(max-width:380px) {
+  .identity .cardMark {display:none}
+  .identity h1 {font-size:20px;white-space:nowrap}
+  .buy {gap:6px;padding:0 10px}
+}
+@media(prefers-reduced-motion:reduce) {.tile {transition:none}}

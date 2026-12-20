@@ -12,5 +12,5 @@ export default function LegacyRoute({target, mine=false}: {target: string; mine?
     const query = params.toString();
     router.replace(target + (query ? "?" + query : ""));
   }, [router, target, mine]);
-  return <main className="tgp-route-fallback"><p>Continue to <Link href={target}>{target === "/marketplace" ? "Marketplace" : target === "/account-access" ? "Sign in" : "Map"}</Link>.</p></main>;
+  return <main className="tgp-route-fallback"><p>Continue to <Link href={target}>{target === "/account-access" ? "Sign in" : "The Global Cards"}</Link>.</p></main>;
 }
