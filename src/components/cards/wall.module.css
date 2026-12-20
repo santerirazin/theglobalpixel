@@ -69,7 +69,7 @@
 .footerLinks{display:flex;align-items:center;gap:clamp(9px,2vw,28px)}
 .footerLinks button{border:0;background:transparent;color:var(--muted);font-size:13px;padding:6px 0}
 .footerLinks button:hover{color:white}
-.dialog{color:var(--text);border-radius:20px;padding:22px;width:min(510px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto}
+.dialog{position:fixed;inset:50% auto auto 50%;transform:translate(-50%,-50%);margin:0;color:var(--text);border-radius:20px;padding:22px;width:min(510px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto}
 .dialog::backdrop{background:rgba(0,0,0,.72);backdrop-filter:blur(5px)}
 .dialogHead{margin-bottom:16px}
 .form{display:grid;gap:13px}.form p,.detail p{margin:0}
@@ -84,7 +84,7 @@
 .dragging{border-color:#ddd;background:rgba(255,255,255,.07)}
 .previewSmall,.previewLarge{position:relative;overflow:hidden;border-radius:10px;background:#222227;flex-shrink:0}
 .previewSmall{width:70px;aspect-ratio:112/72}.previewLarge{width:100%;aspect-ratio:112/72}
-.previewSmall img,.previewLarge img{object-fit:cover}
+.previewSmall img,.previewLarge img{object-fit:contain}
 .linkRow{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,.8fr) 32px;gap:5px;align-items:center}
 .linkRow .iconButton{width:32px;height:32px}.field>.secondary{justify-self:start}
 .summary{display:grid;gap:9px;margin:0 0 12px}

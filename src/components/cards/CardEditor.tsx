@@ -22,14 +22,14 @@ async function prepareImage(file:File,progress:(value:number)=>void):Promise<{im
   const bitmap=await createImageBitmap(file);
   try {
     progress(55);
-    const ratio=112/72;
-    const width=Math.min(bitmap.width, bitmap.height*ratio), height=width/ratio;
-    const x=(bitmap.width-width)/2, y=(bitmap.height-height)/2;
     const resize=(w:number,h:number)=>new Promise<Blob>((resolve,reject)=>{
       const canvas=document.createElement("canvas");canvas.width=w;canvas.height=h;
       const ctx=canvas.getContext("2d");
       if(!ctx){reject(new Error("Image processing is unavailable."));return;}
-      ctx.drawImage(bitmap,x,y,width,height,0,0,w,h);
+      const scale=Math.min(w/bitmap.width,h/bitmap.height);
+      const drawWidth=bitmap.width*scale, drawHeight=bitmap.height*scale;
+      ctx.clearRect(0,0,w,h);
+      ctx.drawImage(bitmap,(w-drawWidth)/2,(h-drawHeight)/2,drawWidth,drawHeight);
       canvas.toBlob(blob=>blob?resolve(blob):reject(new Error("Could not prepare image.")),"image/webp",.9);
     });
     const [image,thumbnail]=await Promise.all([resize(1120,720),resize(336,216)]);
@@ -117,6 +117,7 @@ export default function CardEditor({id,wall,editing,onClose,onSave}:Props) {
     </div>:<form className={styles.form} onSubmit={review}>
       <p className={styles.muted}>Your image will appear on the GLOBAL CARD WALL. Additional information will be visible when someone opens your card.</p>
       <label className={styles.fieldLabel}>Main image <span>Required</span></label>
+      <p className={styles.muted}>The whole image is kept. If its shape does not match the card, empty space will remain around it.</p>
       <div className={styles.dropzone+(dragging?" "+styles.dragging:"")}
         onDragOver={event=>{event.preventDefault();setDragging(true);}} onDragLeave={()=>setDragging(false)}
         onDrop={event=>{event.preventDefault();setDragging(false);void choose(event.dataTransfer.files[0]);}}>
