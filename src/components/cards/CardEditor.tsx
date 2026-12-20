@@ -13,7 +13,7 @@ const regionNames = new Intl.DisplayNames(["en"], {type:"region"});
 const countries = regions.map(code=>({code, name:regionNames.of(code) ?? code})).sort((a,b)=>a.name.localeCompare(b.name));
 export const flag = (code:string) => code ? String.fromCodePoint(...[...code].map(c=>127397+c.charCodeAt(0))) : "";
 export const dollars = (cents:number) => "$"+(cents/100).toFixed(2);
-type Props = {id:number; wall:LocalWall; editing:boolean; onClose:()=>void; onSave:(card:LocalCard)=>Promise<void>};
+type Props = {id:number; wall:LocalWall; editing:boolean; onClose:()=>void; onSave:(card:LocalCard)=>Promise<string|void>};
 
 async function prepareImage(file:File,progress:(value:number)=>void):Promise<{image:Blob; thumbnail:Blob}> {
   if (!file.type.startsWith("image/")) throw new Error("Please choose an image file.");
@@ -53,6 +53,8 @@ export default function CardEditor({id,wall,editing,onClose,onSave}:Props) {
   const [busy,setBusy]=useState(false);
   const [progress,setProgress]=useState<number|null>(null);
   const [error,setError]=useState("");
+  const [issuedCode,setIssuedCode]=useState("");
+  const [copied,setCopied]=useState(false);
   const [dragging,setDragging]=useState(false);
   useEffect(()=>{
     const el=dialog.current;el?.showModal();
@@ -83,9 +85,10 @@ export default function CardEditor({id,wall,editing,onClose,onSave}:Props) {
     if(!pictures)return;
     setBusy(true);setError("");
     try {
-      await onSave({id,name:name.trim()||"Card #"+id,information:information.trim(),country,
+      const code=await onSave({id,name:name.trim()||"Card #"+id,information:information.trim(),country,
         links:links.filter(l=>l.url.trim()).map(l=>({url:l.url.trim(),label:l.label.trim()})),
         ...pictures,credits:existing?.credits ?? CARD_PRICE_CENTS,purchasedAt:existing?.purchasedAt ?? Date.now()});
+      if(code){setIssuedCode(code);setConfirm(false);}
     } catch(e){setError(e instanceof Error?e.message:"Could not save your card.");}
     finally {setBusy(false);}
   }
@@ -94,14 +97,20 @@ export default function CardEditor({id,wall,editing,onClose,onSave}:Props) {
       <div><div className={styles.eyebrow}>Card #{id.toLocaleString("en-US")}</div><h2>{confirm?(editing?"Confirm edit":"Confirm purchase"):editing?"Edit your card":"Customize your card"}</h2></div>
       <button className={styles.iconButton} onClick={onClose} disabled={busy} aria-label="Close"><X size={20}/></button>
     </div>
-    {confirm?<div className={styles.form}>
+    {issuedCode?<div className={styles.form}>
+      <h3>Your card has been purchased!</h3><div className={styles.summary}><div><span>Card number</span><strong>#{id.toLocaleString("en-US")}</strong></div></div>
+      <label className={styles.field}>Your personal editing code<input readOnly value={issuedCode} inputMode="numeric"/></label>
+      <p className={styles.muted}>Save this code securely. You will need it to edit your card in the future. Never share it with anyone if you don&apos;t want them to be able to edit your card.</p>
+      <button className={styles.secondary} onClick={()=>{void navigator.clipboard.writeText(issuedCode).then(()=>setCopied(true)).catch(()=>setError("Could not copy the code."));}}>{copied?"Code copied":"Copy code"}</button>
+      {error&&<p role="alert" className={styles.error}>{error}</p>}
+      <button className={styles.primary} onClick={onClose}>Close</button>
+    </div>:confirm?<div className={styles.form}>
       {preview&&<div className={styles.previewLarge}><Image src={preview} alt="Card preview" fill unoptimized/></div>}
       <div className={styles.summary}>
         <div><span>Card</span><strong>#{id} · {name.trim()||"Card #"+id}</strong></div>
         <div><span>{editing?"Edit fee":"Card price"}</span><strong>{dollars(editing?EDIT_PRICE_CENTS:CARD_PRICE_CENTS)}</strong></div>
       </div>
       <p className={styles.muted}>Prototype payment · no real transaction</p>
-      {editing&&<p className={styles.muted}>Edit preview only. Changes will not be published to the shared wall.</p>}
       {error&&<p role="alert" className={styles.error}>{error}</p>}
       <div className={styles.actions}><button className={styles.secondary} onClick={()=>setConfirm(false)} disabled={busy}>Back</button>
       <button className={styles.primary} onClick={()=>void save()} disabled={busy}>{busy?"Saving…":editing?"Confirm card editing · $1.00":"Confirm purchase"}</button></div>
@@ -143,7 +152,7 @@ export default function CardEditor({id,wall,editing,onClose,onSave}:Props) {
         <button type="button" className={styles.secondary} disabled={links.length>=20} onClick={()=>setLinks([...links,{url:"",label:""}])}><Plus size={15}/> Add link</button>
       </div>
       <div className={styles.summary}><div><span>{editing?"Edit fee":"Card price"}</span><strong>{dollars(editing?EDIT_PRICE_CENTS:CARD_PRICE_CENTS)}</strong></div></div>
-      <p className={styles.muted}>You can edit your card&apos;s image and information at any time after purchase.</p>
+      <p className={styles.muted}>After confirmation, the updated card and country flag will be visible to everyone on the shared wall.</p>
       {error&&<p role="alert" className={styles.error}>{error}</p>}
       <button className={styles.primary} disabled={busy} type="submit">{busy?"Preparing…":editing?"Preview edit":"Review purchase"}</button>
     </form>}

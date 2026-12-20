@@ -10,6 +10,9 @@ type Table<Row, Insert, Update> = {
 export type Database = {
   public: {
     Functions: {
+      publish_wall_card: { Args: { p_card_number: number; p_name: string; p_information: string; p_country_code: string | null; p_links: Json; p_image_data: string; p_thumbnail_data: string; p_edit_code: string }; Returns: undefined };
+      verify_wall_card_edit_code: { Args: { p_card_number: number; p_edit_code: string }; Returns: string | null };
+      update_published_wall_card: { Args: { p_card_number: number; p_session_token: string; p_name: string; p_information: string; p_country_code: string | null; p_links: Json; p_image_data: string; p_thumbnail_data: string }; Returns: undefined };
       claim_demo_credits: { Args: Record<PropertyKey, never>; Returns: number };
       create_pixel_listing: { Args: { p_pixel_id: number; p_price_cents: number }; Returns: string };
       cancel_pixel_listing: { Args: { p_listing_id: string }; Returns: undefined };

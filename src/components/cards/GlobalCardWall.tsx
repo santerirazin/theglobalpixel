@@ -4,7 +4,8 @@ import {useCallback, useEffect, useMemo, useRef, useState, type FormEvent} from 
 import Image from "next/image";
 import {ArrowUpRight, Check, Search, X} from "lucide-react";
 import {EMPTY_WALL, type LocalCard, type LocalWall} from "@/lib/cards/local-store";
-import {readSharedCards, readSharedImage, publishSharedCard} from "@/lib/cards/shared-store";
+import {readSharedCards, readSharedImage, publishSharedCard, updateSharedCard, createEditingCode} from "@/lib/cards/shared-store";
+import {createClient} from "@/lib/supabase/client";
 import {CARD_PRICE_CENTS} from "@/lib/cards/wall-state";
 import {parseCardNumber} from "@/lib/cards/geometry";
 import {makeSampleCards} from "@/lib/cards/sample-cards";
@@ -60,6 +61,11 @@ export default function GlobalCardWall() {
   const [selected,setSelected]=useState<number|null>(null);
   const [editor,setEditor]=useState<"purchase"|"edit"|null>(null);
   const [editCard,setEditCard]=useState<LocalCard|null>(null);
+  const [verifyCard,setVerifyCard]=useState<LocalCard|null>(null);
+  const [editCode,setEditCode]=useState("");
+  const [editSession,setEditSession]=useState("");
+  const [verifyError,setVerifyError]=useState("");
+  const [verifying,setVerifying]=useState(false);
   const [previewId,setPreviewId]=useState<number|null>(null);
   const [success,setSuccess]=useState("");
   const [query,setQuery]=useState("");
@@ -71,9 +77,14 @@ export default function GlobalCardWall() {
   const [sampleMode,setSampleMode]=useState(false);
   const searchInput=useRef<HTMLInputElement>(null);
   const camera=useRef<WallControls>(null);
+  const verifyDialog=useRef<HTMLDialogElement>(null);
   const cards=useMemo(()=>sampleMode?[...wall.cards,...samples.filter(s=>!wall.cards.some(c=>c.id===s.id))]:wall.cards,[wall.cards,samples,sampleMode]);
   const selectedCard=cards.find(card=>card.id===selected);
   const isSample=!!selectedCard&&!wall.cards.some(card=>card.id===selectedCard.id);
+  useEffect(()=>{
+    if(verifyCard&&!verifyDialog.current?.open)verifyDialog.current?.showModal();
+    else if(!verifyCard&&verifyDialog.current?.open)verifyDialog.current.close();
+  },[verifyCard]);
 
   function search(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -99,20 +110,29 @@ export default function GlobalCardWall() {
   },[success]);
   const save=useCallback(async(card:LocalCard)=>{
     if(editor==="edit") {
-      setWall(current=>({...current,cards:current.cards.map(c=>c.id===card.id?card:c)}));
-      setPreviewId(card.id);setEditor(null);setEditCard(null);setSelected(null);
-      setSuccess("Edit preview saved · $1.00 simulated");
+      if(!editSession)throw new Error("Verify your editing code again.");
+      const cards=await updateSharedCard(card,editSession);
+      setWall({...EMPTY_WALL,cards});setEditor(null);setEditCard(null);setSelected(card.id);setEditSession("");
+      setSuccess("Card changes published · $1.00 simulated");setError("");
       return;
     }
-    const cards=await publishSharedCard(card);
-    setWall({...EMPTY_WALL,cards});setEditor(null);setSelected(null);setChoosing(false);
+    const editCode=createEditingCode();
+    const cards=await publishSharedCard(card,editCode);
+    setWall({...EMPTY_WALL,cards});setChoosing(false);
     setSuccess("Card published · $5.00 simulated");setError("");
-  },[editor]);
-  async function previewEdit(card:LocalCard) {
+    return editCode;
+  },[editor,editSession]);
+  async function verifyAndEdit(event:FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if(!verifyCard||!/^[0-9]{6}$/.test(editCode))return;
+    setVerifying(true);setVerifyError("");
     try {
-      const image=await readSharedImage(card.id);
-      setEditCard({...card,image});setEditor("edit");
-    } catch {setError("Could not load the full card image for editing.");}
+      const {data,error}=await createClient().rpc("verify_wall_card_edit_code",{p_card_number:verifyCard.id,p_edit_code:editCode});
+      if(error||!data)throw new Error("The code is incorrect. Please check your code and try again.");
+      const image=await readSharedImage(verifyCard.id);
+      setEditSession(data);setEditCard({...verifyCard,image});setEditor("edit");setVerifyCard(null);setEditCode("");
+    } catch(e) {setVerifyError(e instanceof Error?e.message:"Could not verify the code.");}
+    finally {setVerifying(false);}
   }
   async function toggleSamples() {
     if(!sampleMode&&!samples.length) {
@@ -152,7 +172,7 @@ export default function GlobalCardWall() {
       {selected!==null&&!editor&&<aside className={styles.selection} aria-label="Selected card">
         <div className={styles.selectionHead}><div><div className={styles.eyebrow}>Card details</div><h2>#{selected.toLocaleString("en-US")}</h2></div>
           <button className={styles.iconButton} aria-label="Close selection" onClick={()=>setSelected(null)}><X size={18}/></button></div>
-        {selectedCard?<CardDetail card={selectedCard} sample={isSample} preview={previewId===selectedCard.id} onEdit={()=>void previewEdit(selectedCard)}/>:<>
+        {selectedCard?<CardDetail card={selectedCard} sample={isSample} preview={previewId===selectedCard.id} onEdit={()=>{setVerifyCard(selectedCard);setEditCode("");setVerifyError("");}}/>:<>
           <div className={styles.summary}><div><span>Price</span><strong>{dollars(CARD_PRICE_CENTS)}</strong></div></div>
           <button className={styles.primary} disabled={!loaded||!!error} onClick={()=>setEditor("purchase")}>Buy card</button>
         </>}
@@ -161,6 +181,16 @@ export default function GlobalCardWall() {
       {success&&<div className={styles.toast} role="status"><Check size={17}/> {success}</div>}
       {sampleMode&&<div className={styles.sampleLabel}>Sample preview</div>}
     </section>
+    {verifyCard&&!editor&&<dialog ref={verifyDialog} className={styles.dialog} aria-labelledby="verify-card-title" onCancel={event=>{event.preventDefault();setVerifyCard(null);setEditCode("");}}>
+      <div className={styles.dialogHead}><div><div className={styles.eyebrow}>Card #{verifyCard.id.toLocaleString("en-US")}</div><h2 id="verify-card-title">Verify card ownership</h2></div>
+        <button className={styles.iconButton} onClick={()=>setVerifyCard(null)} aria-label="Close"><X size={20}/></button></div>
+      <form className={styles.form} onSubmit={event=>void verifyAndEdit(event)}>
+        <p className={styles.muted}>Enter your six-digit editing code to continue.</p>
+        <label className={styles.field}>Six-digit editing code<input autoFocus inputMode="numeric" autoComplete="one-time-code" maxLength={6} pattern="[0-9]{6}" placeholder="Enter your code" value={editCode} onChange={event=>setEditCode(event.target.value.replace(/[^0-9]/g,"").slice(0,6))}/></label>
+        {verifyError&&<p role="alert" className={styles.error}>{verifyError}</p>}
+        <button className={styles.primary} type="submit" disabled={verifying||editCode.length!==6}>{verifying?"Verifying…":"Verify code"}</button>
+      </form>
+    </dialog>}
     <footer className={styles.footer}>
       <div className={styles.footerBrand}><span className={styles.footerMark}>Global Card Wall</span><span className={styles.tagline}>10,000 Cards. One Global Wall.</span></div>
       <nav className={styles.footerLinks} aria-label="Information">{(["About","Terms","Privacy","Contact"] as Info[]).map(item=><button key={item} onClick={()=>setInfo(item)}>{item}</button>)}</nav>

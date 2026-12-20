@@ -1,4 +1,5 @@
 import {createClient} from "@/lib/supabase/client";
+import type {Json} from "@/lib/supabase/database.types";
 import type {LocalCard, CardLink} from "./wall-state";
 
 function encodeImage(blob:Blob):Promise<string> {
@@ -46,12 +47,30 @@ export async function readSharedImage(id:number):Promise<Blob> {
 }
 
 // Inserts use the card number as the primary key, so simultaneous purchases cannot overwrite a card.
-export async function publishSharedCard(card:LocalCard):Promise<LocalCard[]> {
+export function createEditingCode():string {
+  const range=0x100000000;
+  const ceiling=Math.floor(range/1_000_000)*1_000_000;
+  const value=new Uint32Array(1);
+  do { crypto.getRandomValues(value); } while(value[0]>=ceiling);
+  return String(value[0]%1_000_000).padStart(6,"0");
+}
+
+export async function publishSharedCard(card:LocalCard,editCode:string):Promise<LocalCard[]> {
   const [image,thumbnail]=await Promise.all([encodeImage(card.image),encodeImage(card.thumbnail)]);
-  const {error}=await createClient().from("published_wall_cards").insert({
-    card_number:card.id,name:card.name,information:card.information,country_code:card.country||null,
-    links:card.links,image_data:image,thumbnail_data:thumbnail
+  const {error}=await createClient().rpc("publish_wall_card",{
+    p_card_number:card.id,p_name:card.name,p_information:card.information,p_country_code:card.country||null,
+    p_links:JSON.parse(JSON.stringify(card.links)) as Json,p_image_data:image,p_thumbnail_data:thumbnail,p_edit_code:editCode
   });
   if(error)throw new Error(error.code==="23505"?"This card has already been purchased.": "Could not publish card: "+error.message);
+  return readSharedCards();
+}
+
+export async function updateSharedCard(card:LocalCard,sessionToken:string):Promise<LocalCard[]> {
+  const [image,thumbnail]=await Promise.all([encodeImage(card.image),encodeImage(card.thumbnail)]);
+  const {error}=await createClient().rpc("update_published_wall_card",{
+    p_card_number:card.id,p_session_token:sessionToken,p_name:card.name,p_information:card.information,
+    p_country_code:card.country||null,p_links:JSON.parse(JSON.stringify(card.links)) as Json,p_image_data:image,p_thumbnail_data:thumbnail
+  });
+  if(error)throw new Error("Could not save card changes: "+error.message);
   return readSharedCards();
 }
