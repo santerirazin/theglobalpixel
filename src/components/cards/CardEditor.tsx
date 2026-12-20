@@ -73,6 +73,10 @@ export default function CardEditor({id,wall,editing,onClose,onSave}:Props) {
   function review(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();setError("");
     if(!pictures){setError("A main image is required.");return;}
+    if(editing&&existing&&pictures.image===existing.image&&name.trim()===existing.name&&
+      information.trim()===existing.information&&country===existing.country&&JSON.stringify(links)===JSON.stringify(existing.links)) {
+      setError("No changes to save.");return;
+    }
     setConfirm(true);
   }
   async function save() {
@@ -97,9 +101,10 @@ export default function CardEditor({id,wall,editing,onClose,onSave}:Props) {
         <div><span>{editing?"Edit fee":"Card price"}</span><strong>{dollars(editing?EDIT_PRICE_CENTS:CARD_PRICE_CENTS)}</strong></div>
       </div>
       <p className={styles.muted}>Prototype payment · no real transaction</p>
+      {editing&&<p className={styles.muted}>Edit preview only. Changes will not be published to the shared wall.</p>}
       {error&&<p role="alert" className={styles.error}>{error}</p>}
       <div className={styles.actions}><button className={styles.secondary} onClick={()=>setConfirm(false)} disabled={busy}>Back</button>
-      <button className={styles.primary} onClick={()=>void save()} disabled={busy}>{busy?"Saving…":editing?"Confirm edit":"Confirm purchase"}</button></div>
+      <button className={styles.primary} onClick={()=>void save()} disabled={busy}>{busy?"Saving…":editing?"Confirm card editing · $1.00":"Confirm purchase"}</button></div>
     </div>:<form className={styles.form} onSubmit={review}>
       <p className={styles.muted}>Your image will appear on the GLOBAL CARD WALL. Additional information will be visible when someone opens your card.</p>
       <label className={styles.fieldLabel}>Main image <span>Required</span></label>

@@ -21,23 +21,23 @@ const infoCopy:Record<Info,string> = {
   Contact:"This prototype does not have a contact service yet. You can find the project and its development history on GitHub."
 };
 
-function CardDetail({card,sample}:{card:LocalCard;sample:boolean}) {
+function CardDetail({card,sample,preview,onEdit}:{card:LocalCard;sample:boolean;preview:boolean;onEdit:()=>void}) {
   const [url,setUrl]=useState("");
   useEffect(()=>{
     let active=true;
     let objectUrl="";
     const show=(image:Blob)=>{if(!active)return; if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=URL.createObjectURL(image);setUrl(objectUrl);};
     show(card.image);
-    if(!sample)void readSharedImage(card.id).then(show).catch(()=>{});
+    if(!sample&&!preview)void readSharedImage(card.id).then(show).catch(()=>{});
     return ()=>{active=false;if(objectUrl)URL.revokeObjectURL(objectUrl);};
-  },[card.image,card.id,sample]);
+  },[card.image,card.id,sample,preview]);
   return <div className={styles.detail}>
     {url&&<div className={styles.previewLarge}><Image src={url} alt={card.name} fill unoptimized/></div>}
     <h3>{card.name}</h3>
     {card.country&&<CountryFlag key={card.country} code={card.country}/>}
     {card.information&&<p className={styles.detailText}>{card.information}</p>}
     {card.links.length>0&&<div className={styles.detailLinks}>{card.links.map((link,index)=><a key={index} href={link.url} target="_blank" rel="noopener noreferrer">{link.label||link.url} <ArrowUpRight size={14}/></a>)}</div>}
-    {sample&&<p className={styles.muted}>Sample card</p>}
+    {sample?<p className={styles.muted}>Sample card</p>:<button className={styles.secondary} onClick={onEdit}>Edit card</button>}
   </div>;
 }
 
@@ -59,6 +59,8 @@ export default function GlobalCardWall() {
   const [error,setError]=useState("");
   const [selected,setSelected]=useState<number|null>(null);
   const [editor,setEditor]=useState<"purchase"|"edit"|null>(null);
+  const [editCard,setEditCard]=useState<LocalCard|null>(null);
+  const [previewId,setPreviewId]=useState<number|null>(null);
   const [success,setSuccess]=useState("");
   const [query,setQuery]=useState("");
   const [searchError,setSearchError]=useState("");
@@ -96,10 +98,22 @@ export default function GlobalCardWall() {
     return ()=>window.clearTimeout(timer);
   },[success]);
   const save=useCallback(async(card:LocalCard)=>{
+    if(editor==="edit") {
+      setWall(current=>({...current,cards:current.cards.map(c=>c.id===card.id?card:c)}));
+      setPreviewId(card.id);setEditor(null);setEditCard(null);setSelected(null);
+      setSuccess("Edit preview saved · $1.00 simulated");
+      return;
+    }
     const cards=await publishSharedCard(card);
     setWall({...EMPTY_WALL,cards});setEditor(null);setSelected(null);setChoosing(false);
     setSuccess("Card published · $5.00 simulated");setError("");
-  },[]);
+  },[editor]);
+  async function previewEdit(card:LocalCard) {
+    try {
+      const image=await readSharedImage(card.id);
+      setEditCard({...card,image});setEditor("edit");
+    } catch {setError("Could not load the full card image for editing.");}
+  }
   async function toggleSamples() {
     if(!sampleMode&&!samples.length) {
       try {setSamples(await makeSampleCards());}
@@ -138,7 +152,7 @@ export default function GlobalCardWall() {
       {selected!==null&&!editor&&<aside className={styles.selection} aria-label="Selected card">
         <div className={styles.selectionHead}><div><div className={styles.eyebrow}>Card details</div><h2>#{selected.toLocaleString("en-US")}</h2></div>
           <button className={styles.iconButton} aria-label="Close selection" onClick={()=>setSelected(null)}><X size={18}/></button></div>
-        {selectedCard?<CardDetail card={selectedCard} sample={isSample}/>:<>
+        {selectedCard?<CardDetail card={selectedCard} sample={isSample} preview={previewId===selectedCard.id} onEdit={()=>void previewEdit(selectedCard)}/>:<>
           <div className={styles.summary}><div><span>Price</span><strong>{dollars(CARD_PRICE_CENTS)}</strong></div></div>
           <button className={styles.primary} disabled={!loaded||!!error} onClick={()=>setEditor("purchase")}>Buy card</button>
         </>}
@@ -151,8 +165,9 @@ export default function GlobalCardWall() {
       <div className={styles.footerBrand}><span className={styles.footerMark}>Global Card Wall</span><span className={styles.tagline}>10,000 Cards. One Global Wall.</span></div>
       <nav className={styles.footerLinks} aria-label="Information">{(["About","Terms","Privacy","Contact"] as Info[]).map(item=><button key={item} onClick={()=>setInfo(item)}>{item}</button>)}</nav>
     </footer>
-    {editor&&selected!==null&&<CardEditor key={editor+selected} id={selected} wall={wall} editing={editor==="edit"}
-      onClose={()=>setEditor(null)} onSave={save}/>}
+    {editor&&selected!==null&&<CardEditor key={editor+selected} id={selected}
+      wall={editor==="edit"&&editCard?{...wall,cards:wall.cards.map(c=>c.id===editCard.id?editCard:c)}:wall} editing={editor==="edit"}
+      onClose={()=>{setEditor(null);setEditCard(null);}} onSave={save}/>}
     {info&&<InfoDialog section={info} onClose={()=>setInfo(null)} onSamples={()=>void toggleSamples()} sampleMode={sampleMode}/>}
   </main>;
 }
