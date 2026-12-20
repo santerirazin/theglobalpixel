@@ -13,7 +13,6 @@ const regionNames = new Intl.DisplayNames(["en"], {type:"region"});
 const countries = regions.map(code=>({code, name:regionNames.of(code) ?? code})).sort((a,b)=>a.name.localeCompare(b.name));
 export const flag = (code:string) => code ? String.fromCodePoint(...[...code].map(c=>127397+c.charCodeAt(0))) : "";
 export const dollars = (cents:number) => "$"+(cents/100).toFixed(2);
-const descriptionEmoji=["👋","✨","🌍","💼","🚀","🎨","💡","❤️","📍","⭐","🤝","🎉"];
 type Props = {id:number; wall:LocalWall; editing:boolean; onClose:()=>void; onSave:(card:LocalCard)=>Promise<void>};
 
 async function prepareImage(file:File,progress:(value:number)=>void):Promise<{image:Blob; thumbnail:Blob}> {
@@ -43,8 +42,7 @@ export default function CardEditor({id,wall,editing,onClose,onSave}:Props) {
   const existing=editing?wall.cards.find(card=>card.id===id):null;
   const dialog=useRef<HTMLDialogElement>(null);
   const fileInput=useRef<HTMLInputElement>(null);
-  const descriptionInput=useRef<HTMLTextAreaElement>(null);
-  const [showEmoji,setShowEmoji]=useState(false);
+  const countryMenu=useRef<HTMLDetailsElement>(null);
   const [pictures,setPictures]=useState<{image:Blob;thumbnail:Blob}|null>(existing?{image:existing.image,thumbnail:existing.thumbnail}:null);
   const [preview,setPreview]=useState("");
   const [name,setName]=useState(existing?.name ?? "");
@@ -116,22 +114,19 @@ export default function CardEditor({id,wall,editing,onClose,onSave}:Props) {
       </div>
       {progress!==null&&<div className={styles.progress} role="progressbar" aria-label="Preparing image" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}><span style={{width:progress+"%"}}/></div>}
       <label className={styles.field}>Card name <span>Optional</span><input value={name} maxLength={80} onChange={e=>setName(e.target.value)} placeholder={"Card #"+id}/></label>
-      <label className={styles.field}>Country <span>Optional</span><select value={country} onChange={e=>setCountry(e.target.value)}>
-        <option value="">Select a country</option>{countries.map(c=><option key={c.code} value={c.code}>{flag(c.code)} {c.name}</option>)}
-      </select></label>
-      {country&&<CountryFlag key={country} code={country}/>}
-      <label className={styles.field}>Additional information <span>Optional</span><textarea ref={descriptionInput} rows={3} maxLength={1000} value={information} onChange={e=>setInformation(e.target.value)}/></label>
-      <div>
-        <button type="button" className={styles.secondary} aria-expanded={showEmoji} onClick={()=>setShowEmoji(!showEmoji)}>Add emoji</button>
-        {showEmoji&&<div className={styles.emojiPicker}>{descriptionEmoji.map(emoji=><button type="button" key={emoji} aria-label={"Insert "+emoji} onClick={()=>{
-          const field=descriptionInput.current;
-          const start=field?.selectionStart??information.length, end=field?.selectionEnd??start;
-          const next=information.slice(0,start)+emoji+information.slice(end);
-          if(next.length>1000)return;
-          setInformation(next);
-          requestAnimationFrame(()=>{field?.focus();field?.setSelectionRange(start+emoji.length,start+emoji.length);});
-        }}>{emoji}</button>)}</div>}
+      <div className={styles.field}>
+        <div>Country <span>Optional</span></div>
+        <details ref={countryMenu} className={styles.countryMenu}>
+          <summary>{country?<CountryFlag key={country} code={country}/>:"Select a country"}</summary>
+          <div className={styles.countryOptions}>
+            <button type="button" onClick={()=>{setCountry("");if(countryMenu.current)countryMenu.current.open=false;}}>No country</button>
+            {countries.map(c=><button type="button" key={c.code} aria-pressed={country===c.code} onClick={()=>{
+              setCountry(c.code);if(countryMenu.current)countryMenu.current.open=false;
+            }}><CountryFlag code={c.code}/></button>)}
+          </div>
+        </details>
       </div>
+      <label className={styles.field}>Additional information <span>Optional</span><textarea rows={3} maxLength={1000} value={information} onChange={e=>setInformation(e.target.value)}/></label>
       <div className={styles.field}><div>Links <span>{links.length}/20 · Optional</span></div>
         {links.map((link,index)=><div className={styles.linkRow} key={index}>
           <input aria-label={"Link "+(index+1)+" URL"} type="url" required placeholder="https://example.com" value={link.url}
