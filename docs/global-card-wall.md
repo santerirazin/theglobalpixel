@@ -1,17 +1,15 @@
 # GLOBAL CARD WALL
 
-The root page presents a 100 × 100 wall with permanent card numbers. Use the wheel or pinch to zoom, drag to pan, and select a card to customize it. The controls also support keyboard navigation when the wall has focus. Leaderboard entries animate the camera to the selected card.
+The wall contains 10,000 numbered cards in a 100 × 100 grid. Drag to pan, use the wheel or pinch to zoom, or search for a card number. The wall also supports arrow keys, +, − and Enter when focused.
 
-The local demo starts with 10,000 demo credits. One credit represents $0.01 for display purposes only. A card costs at least 199 credits. A browser can purchase one card, then edit its image and details without changing the original spend. The image is required. Names, links, information and country are optional.
+Select an available card and choose Buy card. Add a required image and optional name, country, information and links. The prototype displays a simulated $5.00 purchase and a simulated $1.00 fee for each confirmed, saved edit. A browser can hold multiple distinct cards; each number can be purchased once in that browser's local data. No real payment is processed.
 
-## Prototype limitations
+About includes an optional sample preview. Sample cards are illustrative and are never saved as purchases.
 
-Card content, purchase records and the balance are stored in the browser's local database. They persist across refreshes in that browser. Clearing site data removes them. Other browsers and devices do not see these cards, and the leaderboard currently reflects only the locally purchased card.
+## Prototype storage
 
-There is no shared wall service, cross-device ownership, shared leaderboard or moderation service in this prototype. It is not ready for a public multi-visitor launch. Demo credits have no cash value. No real payment flow is included.
-
-The migration `20261220020000_global_card_wall_data.sql` defines a separate database data model for wallets, cards and purchases. It includes a purchase debit and record in the same database transaction. The current frontend does not use this schema. Applying the migration alone will not enable shared purchases or editing across visitors.
+Cards and records are saved in the current browser's local database. They persist across refreshes on that device but do not appear on other devices. Clearing site data removes them. The frontend does not currently use the separate database migration for shared cards. A shared service is needed before visitors can see each other's purchases.
 
 ## Run locally
 
-Install dependencies with `npm.cmd install`, then run `npm.cmd run dev` in the project folder. Open the local address printed by the development server. Run `npm.cmd run build` for the production build and automated checks.
+Install dependencies with `npm.cmd install`, then run `npm.cmd run dev` in the project folder. Open the local address printed by the development server.

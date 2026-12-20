@@ -7,10 +7,10 @@ import type {LocalCard} from "@/lib/cards/local-store";
 import styles from "./wall.module.css";
 
 export type WallControls = {focusCard: (id: number) => void; reset: () => void};
-type Props = {card: LocalCard | null; selected: number | null; onSelect: (id: number) => void};
+type Props = {cards: LocalCard[]; selected: number | null; onSelect: (id: number) => void};
 type Point = {x: number; y: number};
 
-const WallCamera = forwardRef<WallControls, Props>(function WallCamera({card, selected, onSelect}, ref) {
+const WallCamera = forwardRef<WallControls, Props>(function WallCamera({cards, selected, onSelect}, ref) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<Viewport>({width:1,height:1});
@@ -21,8 +21,12 @@ const WallCamera = forwardRef<WallControls, Props>(function WallCamera({card, se
   const highlightFrame = useRef(0);
   const highlight = useRef<{id:number; started:number} | null>(null);
   const pattern = useRef<HTMLCanvasElement | null>(null);
-  const image = useRef<ImageBitmap | null>(null);
-  const data = useRef({card, selected});
+  const images = useRef(new Map<number,{source:Blob; bitmap:ImageBitmap}>());
+  const pendingImages = useRef(new Map<number,Blob>());
+  const failedImages = useRef(new WeakSet<Blob>());
+  const requestDraw = useRef<()=>void>(()=>{});
+  const mounted = useRef(true);
+  const data = useRef({cards, selected, byId:new Map(cards.map(card=>[card.id,card]))});
   const hover = useRef<number | null>(null);
   const hoverLift = useRef(0);
   const hoverFrame = useRef(0);
@@ -40,6 +44,35 @@ const WallCamera = forwardRef<WallControls, Props>(function WallCamera({card, se
     ctx.clearRect(0,0,width,height);
     const left = c.x-width/(2*c.zoom), right = c.x+width/(2*c.zoom);
     const top = c.y-height/(2*c.zoom), bottom = c.y+height/(2*c.zoom);
+    // Decode thumbnails only near the current viewport, in small batches.
+    const visible=data.current.cards.filter(card=>{
+      const p=cardCenter(card.id);
+      return p.x+CARD_WIDTH/2>=left&&p.x-CARD_WIDTH/2<=right&&p.y+CARD_HEIGHT/2>=top&&p.y-CARD_HEIGHT/2<=bottom;
+    });
+    if(visible.length>256) {
+      const distance=(id:number)=>{const p=cardCenter(id);return (p.x-c.x)**2+(p.y-c.y)**2;};
+      visible.sort((a,b)=>distance(a.id)-distance(b.id));
+      visible.length=256;
+    }
+    const wanted=new Set(visible.map(card=>card.id));
+    for(const card of visible) {
+      if(pendingImages.current.size>=4)break;
+      if(images.current.has(card.id)||pendingImages.current.has(card.id)||failedImages.current.has(card.thumbnail))continue;
+      if(images.current.size>=256) {
+        const old=[...images.current.keys()].find(id=>!wanted.has(id));
+        if(old===undefined)continue;
+        images.current.get(old)?.bitmap.close();images.current.delete(old);
+      }
+      pendingImages.current.set(card.id,card.thumbnail);
+      void createImageBitmap(card.thumbnail).then(bitmap=>{
+        if(!mounted.current||data.current.byId.get(card.id)?.thumbnail!==card.thumbnail){bitmap.close();return;}
+        const old=images.current.get(card.id);old?.bitmap.close();
+        images.current.set(card.id,{source:card.thumbnail,bitmap});
+      }).catch(()=>{failedImages.current.add(card.thumbnail);}).finally(()=>{
+        pendingImages.current.delete(card.id);
+        if(mounted.current)requestDraw.current();
+      });
+    }
     // At overview scale, align the cards to physical pixels to keep the grid crisp.
     if(c.zoom*CARD_WIDTH<24) {
       const snap=(n:number)=>Math.round(n*dpr)/dpr;
@@ -78,15 +111,16 @@ const WallCamera = forwardRef<WallControls, Props>(function WallCamera({card, se
       for (let row=Math.max(0,Math.floor(top/STEP_Y));row<Math.min(SIDE,Math.ceil(bottom/STEP_Y));row++) {
         for (let col=Math.max(0,Math.floor(left/STEP_X));col<Math.min(SIDE,Math.ceil(right/STEP_X));col++) {
           const id=row*SIDE+col+1;
-          if (id !== data.current.card?.id) ctx.fillText(String(id),col*STEP_X+CARD_WIDTH/2,row*STEP_Y+CARD_HEIGHT/2);
+          if (!data.current.byId.has(id)) ctx.fillText(String(id),col*STEP_X+CARD_WIDTH/2,row*STEP_Y+CARD_HEIGHT/2);
         }
       }
     }
-    const owned = data.current.card;
-    if (owned && image.current) {
-      const center=cardCenter(owned.id), x=center.x-CARD_WIDTH/2, y=center.y-CARD_HEIGHT/2;
+    for (const [id,{bitmap}] of images.current) {
+      if(!data.current.byId.has(id))continue;
+      const center=cardCenter(id), x=center.x-CARD_WIDTH/2, y=center.y-CARD_HEIGHT/2;
+      if(x+CARD_WIDTH<left||x>right||y+CARD_HEIGHT<top||y>bottom)continue;
       ctx.save();ctx.beginPath();ctx.roundRect(x+1,y+1,CARD_WIDTH-2,CARD_HEIGHT-2,5);ctx.clip();
-      ctx.drawImage(image.current,x,y,CARD_WIDTH,CARD_HEIGHT);ctx.restore();
+      ctx.drawImage(bitmap,x,y,CARD_WIDTH,CARD_HEIGHT);ctx.restore();
     }
     if (hover.current && c.zoom*CARD_WIDTH >= 12) {
       const id=hover.current, center=cardCenter(id), lift=hoverLift.current;
@@ -94,9 +128,10 @@ const WallCamera = forwardRef<WallControls, Props>(function WallCamera({card, se
       ctx.shadowColor="rgba(220,230,255,.55)";ctx.shadowBlur=8*lift;
       ctx.fillStyle="#fff";ctx.beginPath();ctx.roundRect(-CARD_WIDTH/2,-CARD_HEIGHT/2,CARD_WIDTH,CARD_HEIGHT,5);ctx.fill();
       ctx.shadowBlur=0;
-      if(id===owned?.id&&image.current) {
-        ctx.clip();ctx.drawImage(image.current,-CARD_WIDTH/2,-CARD_HEIGHT/2,CARD_WIDTH,CARD_HEIGHT);
-      } else {
+      const bitmap=images.current.get(id)?.bitmap;
+      if(data.current.byId.has(id)&&bitmap) {
+        ctx.clip();ctx.drawImage(bitmap,-CARD_WIDTH/2,-CARD_HEIGHT/2,CARD_WIDTH,CARD_HEIGHT);
+      } else if(!data.current.byId.has(id)) {
         ctx.fillStyle="#333638";ctx.textAlign="center";ctx.textBaseline="middle";
         ctx.font="500 17px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif";ctx.fillText(String(id),0,0);
       }
@@ -133,6 +168,7 @@ const WallCamera = forwardRef<WallControls, Props>(function WallCamera({card, se
     if (frame.current) return;
     frame.current=requestAnimationFrame(()=>{frame.current=0;draw();});
   },[draw]);
+  useEffect(()=>{requestDraw.current=redraw;},[redraw]);
   const stop = useCallback(()=>{if(animation.current)cancelAnimationFrame(animation.current);animation.current=0;},[]);
   const clearHighlight=useCallback(()=>{
     if(highlightFrame.current)cancelAnimationFrame(highlightFrame.current);
@@ -186,17 +222,21 @@ const WallCamera = forwardRef<WallControls, Props>(function WallCamera({card, se
   }),[animate,showHighlight]);
 
   useEffect(()=>{
-    data.current={card,selected};redraw();
-  },[card,selected,redraw]);
+    data.current={cards,selected,byId:new Map(cards.map(card=>[card.id,card]))};redraw();
+  },[cards,selected,redraw]);
   useEffect(()=>{
-    let active=true;
-    image.current?.close();image.current=null;
-    if(card) void createImageBitmap(card.thumbnail).then(bitmap=>{
-      if(!active){bitmap.close();return;}
-      image.current=bitmap;redraw();
-    }).catch(()=>{});
-    return ()=>{active=false;image.current?.close();image.current=null;};
-  },[card,redraw]);
+    const cache=images.current;
+    const current=new Map(cards.map(card=>[card.id,card.thumbnail]));
+    for(const [id,entry] of cache) {
+      if(current.get(id)!==entry.source){entry.bitmap.close();cache.delete(id);}
+    }
+    redraw();
+  },[cards,redraw]);
+  useEffect(()=>{
+    mounted.current=true;
+    const cache=images.current;
+    return ()=>{mounted.current=false;for(const entry of cache.values())entry.bitmap.close();cache.clear();};
+  },[]);
   useEffect(()=>{
     const el=canvas.current, container=host.current;
     if(!el||!container)return;

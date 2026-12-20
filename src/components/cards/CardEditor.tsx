@@ -3,7 +3,7 @@
 import {useEffect, useRef, useState, type FormEvent} from "react";
 import Image from "next/image";
 import {ImagePlus, Plus, X} from "lucide-react";
-import {MIN_CREDITS} from "@/lib/cards/geometry";
+import {CARD_PRICE_CENTS, EDIT_PRICE_CENTS} from "@/lib/cards/wall-state";
 import type {CardLink, LocalCard, LocalWall} from "@/lib/cards/local-store";
 import styles from "./wall.module.css";
 
@@ -11,14 +11,16 @@ const regions = "AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF 
 const regionNames = new Intl.DisplayNames(["en"], {type:"region"});
 const countries = regions.map(code=>({code, name:regionNames.of(code) ?? code})).sort((a,b)=>a.name.localeCompare(b.name));
 export const flag = (code:string) => code ? String.fromCodePoint(...[...code].map(c=>127397+c.charCodeAt(0))) : "";
-export const dollars = (credits:number) => "$"+(credits/100).toFixed(2);
+export const dollars = (cents:number) => "$"+(cents/100).toFixed(2);
 type Props = {id:number; wall:LocalWall; editing:boolean; onClose:()=>void; onSave:(card:LocalCard)=>Promise<void>};
 
-async function prepareImage(file:File):Promise<{image:Blob; thumbnail:Blob}> {
+async function prepareImage(file:File,progress:(value:number)=>void):Promise<{image:Blob; thumbnail:Blob}> {
   if (!file.type.startsWith("image/")) throw new Error("Please choose an image file.");
   if (file.size > 12*1024*1024) throw new Error("Please choose an image smaller than 12 MB.");
+  progress(20);
   const bitmap=await createImageBitmap(file);
   try {
+    progress(55);
     const ratio=112/72;
     const width=Math.min(bitmap.width, bitmap.height*ratio), height=width/ratio;
     const x=(bitmap.width-width)/2, y=(bitmap.height-height)/2;
@@ -30,12 +32,13 @@ async function prepareImage(file:File):Promise<{image:Blob; thumbnail:Blob}> {
       canvas.toBlob(blob=>blob?resolve(blob):reject(new Error("Could not prepare image.")),"image/webp",.9);
     });
     const [image,thumbnail]=await Promise.all([resize(1120,720),resize(336,216)]);
+    progress(100);
     return {image,thumbnail};
   } finally {bitmap.close();}
 }
 
 export default function CardEditor({id,wall,editing,onClose,onSave}:Props) {
-  const existing=editing?wall.card:null;
+  const existing=editing?wall.cards.find(card=>card.id===id):null;
   const dialog=useRef<HTMLDialogElement>(null);
   const fileInput=useRef<HTMLInputElement>(null);
   const [pictures,setPictures]=useState<{image:Blob;thumbnail:Blob}|null>(existing?{image:existing.image,thumbnail:existing.thumbnail}:null);
@@ -44,12 +47,11 @@ export default function CardEditor({id,wall,editing,onClose,onSave}:Props) {
   const [information,setInformation]=useState(existing?.information ?? "");
   const [country,setCountry]=useState(existing?.country ?? "");
   const [links,setLinks]=useState<CardLink[]>(existing?.links ?? []);
-  const [amount,setAmount]=useState(String(existing?.credits ?? MIN_CREDITS));
   const [confirm,setConfirm]=useState(false);
   const [busy,setBusy]=useState(false);
+  const [progress,setProgress]=useState<number|null>(null);
   const [error,setError]=useState("");
   const [dragging,setDragging]=useState(false);
-  const credits=Number(amount);
   useEffect(()=>{
     const el=dialog.current;el?.showModal();
     return ()=>{el?.close();};
@@ -61,18 +63,15 @@ export default function CardEditor({id,wall,editing,onClose,onSave}:Props) {
   },[pictures]);
   async function choose(file?:File) {
     if(!file)return;
-    setError("");setBusy(true);
-    try {setPictures(await prepareImage(file));}
+    setError("");setBusy(true);setProgress(0);
+    try {setPictures(await prepareImage(file,setProgress));}
     catch(e){setError(e instanceof Error?e.message:"Could not read the image.");}
-    finally {setBusy(false);if(fileInput.current)fileInput.current.value="";}
+    finally {setBusy(false);setProgress(null);if(fileInput.current)fileInput.current.value="";}
   }
   function review(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();setError("");
     if(!pictures){setError("A main image is required.");return;}
-    if(!editing && (!Number.isSafeInteger(credits)||credits<MIN_CREDITS||credits>wall.balance)){
-      setError("Enter at least 199 credits within your available balance.");return;
-    }
-    if(editing)void save();else setConfirm(true);
+    setConfirm(true);
   }
   async function save() {
     if(!pictures)return;
@@ -80,28 +79,27 @@ export default function CardEditor({id,wall,editing,onClose,onSave}:Props) {
     try {
       await onSave({id,name:name.trim()||"Card #"+id,information:information.trim(),country,
         links:links.filter(l=>l.url.trim()).map(l=>({url:l.url.trim(),label:l.label.trim()})),
-        ...pictures,credits:editing&&existing?existing.credits:credits,purchasedAt:existing?.purchasedAt ?? Date.now()});
+        ...pictures,credits:existing?.credits ?? CARD_PRICE_CENTS,purchasedAt:existing?.purchasedAt ?? Date.now()});
     } catch(e){setError(e instanceof Error?e.message:"Could not save your card.");}
     finally {setBusy(false);}
   }
   return <dialog ref={dialog} className={styles.dialog} onCancel={event=>{event.preventDefault();if(!busy)onClose();}}>
     <div className={styles.dialogHead}>
-      <div><div className={styles.eyebrow}>CARD #{id}</div><h2>{confirm?"Confirm purchase":editing?"Edit your card":"Customize your card"}</h2></div>
+      <div><div className={styles.eyebrow}>Card #{id.toLocaleString("en-US")}</div><h2>{confirm?(editing?"Confirm edit":"Confirm purchase"):editing?"Edit your card":"Customize your card"}</h2></div>
       <button className={styles.iconButton} onClick={onClose} disabled={busy} aria-label="Close"><X size={20}/></button>
     </div>
     {confirm?<div className={styles.form}>
       {preview&&<div className={styles.previewLarge}><Image src={preview} alt="Card preview" fill unoptimized/></div>}
       <div className={styles.summary}>
         <div><span>Card</span><strong>#{id} · {name.trim()||"Card #"+id}</strong></div>
-        <div><span>Spend</span><strong>{credits.toLocaleString()} credits · {dollars(credits)}</strong></div>
-        <div><span>Current balance</span><strong>{wall.balance.toLocaleString()}</strong></div>
-        <div><span>Remaining</span><strong>{(wall.balance-credits).toLocaleString()}</strong></div>
+        <div><span>{editing?"Edit fee":"Card price"}</span><strong>{dollars(editing?EDIT_PRICE_CENTS:CARD_PRICE_CENTS)}</strong></div>
       </div>
+      <p className={styles.muted}>Prototype payment · no real transaction</p>
       {error&&<p role="alert" className={styles.error}>{error}</p>}
       <div className={styles.actions}><button className={styles.secondary} onClick={()=>setConfirm(false)} disabled={busy}>Back</button>
-      <button className={styles.primary} onClick={()=>void save()} disabled={busy}>CONFIRM PURCHASE</button></div>
+      <button className={styles.primary} onClick={()=>void save()} disabled={busy}>{busy?"Saving…":editing?"Confirm edit":"Confirm purchase"}</button></div>
     </div>:<form className={styles.form} onSubmit={review}>
-      <p className={styles.muted}>Your image will appear on the GLOBAL CARD WALL. Additional information is visible when someone opens your card.</p>
+      <p className={styles.muted}>Your image will appear on the GLOBAL CARD WALL. Additional information will be visible when someone opens your card.</p>
       <label className={styles.fieldLabel}>Main image <span>Required</span></label>
       <div className={styles.dropzone+(dragging?" "+styles.dragging:"")}
         onDragOver={event=>{event.preventDefault();setDragging(true);}} onDragLeave={()=>setDragging(false)}
@@ -112,6 +110,7 @@ export default function CardEditor({id,wall,editing,onClose,onSave}:Props) {
         {pictures&&<button type="button" className={styles.iconButton} aria-label="Remove image" onClick={()=>setPictures(null)}><X size={16}/></button>}
         <input ref={fileInput} type="file" accept="image/*" hidden onChange={event=>void choose(event.target.files?.[0])}/>
       </div>
+      {progress!==null&&<div className={styles.progress} role="progressbar" aria-label="Preparing image" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}><span style={{width:progress+"%"}}/></div>}
       <label className={styles.field}>Card name <span>Optional</span><input value={name} maxLength={80} onChange={e=>setName(e.target.value)} placeholder={"Card #"+id}/></label>
       <label className={styles.field}>Country <span>Optional</span><select value={country} onChange={e=>setCountry(e.target.value)}>
         <option value="">Select a country</option>{countries.map(c=><option key={c.code} value={c.code}>{flag(c.code)} {c.name}</option>)}
@@ -127,11 +126,10 @@ export default function CardEditor({id,wall,editing,onClose,onSave}:Props) {
         </div>)}
         <button type="button" className={styles.secondary} disabled={links.length>=20} onClick={()=>setLinks([...links,{url:"",label:""}])}><Plus size={15}/> Add link</button>
       </div>
-      {!editing&&<label className={styles.field}>Demo credits to spend<input type="number" min={MIN_CREDITS} max={wall.balance} step={1} required value={amount} onChange={e=>setAmount(e.target.value)}/>
-        <small>{Number.isFinite(credits)?dollars(credits):"—"} equivalent · {wall.balance.toLocaleString()} available</small></label>}
-      <p className={styles.muted}>You can edit your card’s image and information at any time after purchase.</p>
+      <div className={styles.summary}><div><span>{editing?"Edit fee":"Card price"}</span><strong>{dollars(editing?EDIT_PRICE_CENTS:CARD_PRICE_CENTS)}</strong></div></div>
+      <p className={styles.muted}>You can edit your card's image and information at any time after purchase.</p>
       {error&&<p role="alert" className={styles.error}>{error}</p>}
-      <button className={styles.primary} disabled={busy} type="submit">{busy?"Preparing…":editing?"SAVE CHANGES":"REVIEW PURCHASE"}</button>
+      <button className={styles.primary} disabled={busy} type="submit">{busy?"Preparing…":editing?"Preview edit":"Review purchase"}</button>
     </form>}
   </dialog>;
 }

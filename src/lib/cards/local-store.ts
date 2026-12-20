@@ -1,13 +1,7 @@
-import {CARD_COUNT, MIN_CREDITS, START_CREDITS} from "./geometry";
-
-export type CardLink = {label: string; url: string};
-export type LocalCard = {
-  id: number; name: string; information: string; country: string; links: CardLink[];
-  image: Blob; thumbnail: Blob; credits: number; purchasedAt: number;
-};
-export type LocalPurchase = {cardId:number; credits:number; purchasedAt:number};
-export type LocalWall = {balance: number; card: LocalCard | null; purchases: LocalPurchase[]};
-export const EMPTY_WALL: LocalWall = {balance: START_CREDITS, card: null, purchases:[]};
+import {CARD_COUNT, START_CREDITS} from "./geometry";
+import {normalizeWall, updateWall, type LocalCard, type LocalWall} from "./wall-state";
+export type {CardLink, LocalCard, LocalPurchase, LocalWall} from "./wall-state";
+export const EMPTY_WALL: LocalWall = normalizeWall(undefined,START_CREDITS);
 
 function openStore(): Promise<IDBDatabase> {
   return new Promise((resolve, reject)=>{
@@ -23,7 +17,7 @@ export async function readWall(): Promise<LocalWall> {
   return new Promise((resolve, reject)=>{
     const tx = db.transaction("wall", "readonly");
     const request = tx.objectStore("wall").get("current");
-    request.onsuccess = () => resolve((request.result as LocalWall | undefined) ?? EMPTY_WALL);
+    request.onsuccess = () => resolve(normalizeWall(request.result,START_CREDITS));
     request.onerror = () => reject(new Error("Could not read the local wall."));
     tx.oncomplete = () => db.close();
     tx.onabort = () => {db.close(); reject(new Error("Could not read the local wall."));};
@@ -40,18 +34,13 @@ export async function saveWallCard(card: LocalCard, editing: boolean): Promise<L
     let result: LocalWall | undefined;
     let problem = "";
     request.onsuccess = ()=>{
-      const current = (request.result as LocalWall | undefined) ?? EMPTY_WALL;
-      if (!Number.isInteger(card.id) || card.id < 1 || card.id > CARD_COUNT) problem = "Invalid card number.";
-      else if (editing && current.card?.id !== card.id) problem = "This local card could not be found.";
-      else if (!editing && current.card) problem = "This browser already has a card.";
-      else if (!editing && (!Number.isSafeInteger(card.credits) || card.credits < MIN_CREDITS || card.credits > current.balance)) problem = "Insufficient or invalid demo credits.";
-      else {
-        const saved = editing && current.card ? {...card, credits:current.card.credits, purchasedAt:current.card.purchasedAt} : card;
-        const purchases=current.purchases ?? (current.card?[{cardId:current.card.id,credits:current.card.credits,purchasedAt:current.card.purchasedAt}]:[]);
-        result = {balance: editing ? current.balance : current.balance-card.credits, card:saved,
-          purchases:editing?purchases:[...purchases,{cardId:saved.id,credits:saved.credits,purchasedAt:saved.purchasedAt}]};
+      const current=normalizeWall(request.result,START_CREDITS);
+      try {
+        result=updateWall(current,card,editing,{count:CARD_COUNT});
         store.put(result, "current");
         return;
+      } catch(error) {
+        problem=error instanceof Error?error.message:"Could not save the card.";
       }
       tx.abort();
     };

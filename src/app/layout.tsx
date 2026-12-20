@@ -8,7 +8,6 @@ export const metadata: Metadata = {
   openGraph: {
     title: "GLOBAL CARD WALL — 10,000 Cards. One Global Wall.",
     description: "Explore a wall of 10,000 individual digital cards.",
-    url: "https://globalcardwall.com",
     siteName: "GLOBAL CARD WALL",
   },
 };
