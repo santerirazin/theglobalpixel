@@ -3,7 +3,7 @@
 import {useCallback, useEffect, useMemo, useRef, useState, type FormEvent} from "react";
 import Image from "next/image";
 import Link from "next/link";
-import {Check, Search, X} from "lucide-react";
+import {ArrowUpRight, Check, Search, X} from "lucide-react";
 import {EMPTY_WALL, type LocalCard, type LocalWall} from "@/lib/cards/local-store";
 import {readSharedCards, readSharedImage, publishSharedCard, updateSharedCard, createEditingCode} from "@/lib/cards/shared-store";
 import {createClient} from "@/lib/supabase/client";
