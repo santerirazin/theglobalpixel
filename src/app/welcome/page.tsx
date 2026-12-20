@@ -1,5 +1,3 @@
-import ProductHomepage from "@/components/product-home/ProductHomepage";
+import LegacyRoute from "@/components/platform/LegacyRoute";
 
-export default function WelcomePage() {
-  return <ProductHomepage />;
-}
+export default function Page() { return <LegacyRoute target="/"/>; }

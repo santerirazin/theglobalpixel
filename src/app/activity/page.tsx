@@ -1,7 +1,3 @@
-import ActivityDashboard from "@/components/activity/ActivityDashboard";
+import LegacyRoute from "@/components/platform/LegacyRoute";
 
-export const metadata = { title: "Market Activity — The Global Pixel" };
-
-export default function ActivityPage() {
-  return <ActivityDashboard />;
-}
+export default function Page() { return <LegacyRoute target="/marketplace"/>; }

@@ -1,7 +1,3 @@
-import WelcomePage from "@/app/welcome/page";
+import LegacyRoute from "@/components/platform/LegacyRoute";
 
-export const metadata = { title: "Welcome — The Global Pixel" };
-
-export default function SignInPage() {
-  return <WelcomePage />;
-}
+export default function Page() { return <LegacyRoute target="/account-access"/>; }

@@ -66,3 +66,11 @@
 :global(html[data-theme="light"]) .dialog .details{border-color:var(--line)}
 :global(html[data-theme="light"]) .dialog .error{background:#fff0f1;border-color:#e4a0a8;color:#8e2533!important}
 :global(html[data-theme="light"]) .dialog .successIcon{background:#e0f3eb;color:#176b4e}
+
+.actions{display:flex;align-items:center;margin:16px 0}
+.actions .primary{min-height:42px;padding:0 15px;justify-content:center;letter-spacing:0}
+.primary{background:#365e98!important;border-color:#416ba6!important;font-weight:600}
+.primary:hover{background:#416ba6!important}
+.dialog{border-color:var(--line);border-radius:12px;box-shadow:0 12px 36px #0003}
+.dialog::backdrop{backdrop-filter:none}
+@media(prefers-reduced-motion:no-preference){.dialog[open]{animation:none}}

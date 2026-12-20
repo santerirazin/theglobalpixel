@@ -1,8 +1,8 @@
 import PixelMap from "@/components/pixel-map/PixelMap";
-import Link from "next/link";
+import {Suspense} from "react";
 
-export const metadata = { title: "Explore the Universe — The Global Pixel" };
+export const metadata = {title: "Map — The Global Pixel"};
 
 export default function ExplorePage() {
-  return <main className="explore-page"><div className="explore-shell explore-back"><Link className="back-link" href="/">← The Global Pixel</Link></div><PixelMap /></main>;
+  return <main className="explore-page"><Suspense fallback={<p className="tgp-route-fallback">Loading map…</p>}><PixelMap/></Suspense></main>;
 }

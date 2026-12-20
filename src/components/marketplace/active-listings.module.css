@@ -27,3 +27,9 @@
  .detailActions a,.detailActions button,.close{min-height:44px}
 }
 @media(prefers-reduced-motion:reduce){.card{transition:none}.card:hover,.card:focus-visible{transform:none}}
+
+.card{transition:border-color .15s ease}
+.card:hover,.card:focus-visible{transform:none}
+.dialog{box-shadow:0 12px 36px #0003}
+.dialog::backdrop{backdrop-filter:none}
+.preview i{box-shadow:none}

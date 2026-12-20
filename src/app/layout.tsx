@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
-import "./product-home.css";
-import "./motion.css";
-import MotionProvider from "@/components/motion/MotionProvider";
+import "./premium-ui.css";
 import { ThemeProvider } from "@/components/theme/ThemeProvider";
 import PlatformExperience from "@/components/platform/PlatformExperience";
 
@@ -14,7 +12,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body><ThemeProvider><MotionProvider><PlatformExperience>{children}</PlatformExperience></MotionProvider></ThemeProvider></body>
+      <body><ThemeProvider><PlatformExperience>{children}</PlatformExperience></ThemeProvider></body>
     </html>
   );
 }

@@ -1,7 +1,3 @@
-import PortfolioDashboard from "@/components/portfolio/PortfolioDashboard";
+import LegacyRoute from "@/components/platform/LegacyRoute";
 
-export const metadata = { title: "Collection — The Global Pixel" };
-
-export default function CollectionPage() {
-  return <PortfolioDashboard />;
-}
+export default function Page() { return <LegacyRoute target="/explore" mine/>; }

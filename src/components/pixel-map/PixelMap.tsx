@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { MarketChart } from "@/components/charts/TgpChart";
+import {useSearchParams} from "next/navigation";
+
 import { Crosshair, LocateFixed, Minus, Plus, RotateCcw, ScanSearch, Search, SquareDashedMousePointer } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
@@ -27,6 +28,7 @@ const FILTERS: { value: MapFilter; label: string }[] = [
 const COLOR_PRESETS = [DEFAULT_COLOR, "#8EB7FF", "#68D7B5", "#F4C95D", "#F28B82", "#D6A5F5", "#F1A7CE", "#344054"];
 
 export default function PixelMap() {
+  const query = useSearchParams().toString();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const rasterRef = useRef<HTMLCanvasElement | null>(null);
   const rasterPixels = useRef(new Map<number, MapPixel>());
@@ -36,7 +38,7 @@ export default function PixelMap() {
   const pointersRef = useRef(new Map<number, Point>());
   const pinchDistanceRef = useRef(0);
   const frameRef = useRef<number | null>(null);
-  const openedQueryRef = useRef(false);
+  const openedQueryRef = useRef<string | null>(null);
   const [dimensions, setDimensions] = useState({ width: 0, height: 0 });
   const [camera, setCamera] = useState<Camera>({ zoom: 1, panX: 0, panY: 0 });
   const [selected, setSelected] = useState<Point | null>(null);
@@ -125,17 +127,21 @@ export default function PixelMap() {
   }, []);
 
   useEffect(() => {
-    if (openedQueryRef.current || !dimensions.width || !dimensions.height) return;
-    const rawId = new URLSearchParams(window.location.search).get("pixel");
+    setMapFilter(new URLSearchParams(query).get("view") === "mine" ? "mine" : "all");
+  }, [query]);
+
+  useEffect(() => {
+    if (openedQueryRef.current === query || !dimensions.width || !dimensions.height) return;
+    const rawId = new URLSearchParams(query).get("pixel");
     const id = Number(rawId);
-    if (!rawId || !Number.isInteger(id) || id < 1 || id > WORLD * WORLD) { openedQueryRef.current = true; return; }
-    openedQueryRef.current = true;
+    openedQueryRef.current = query;
+    if (!rawId || !Number.isInteger(id) || id < 1 || id > WORLD * WORLD) return;
     const point = { x: (id - 1) % WORLD, y: Math.floor((id - 1) / WORLD) };
     setSearchValue(String(id)); setSelected(point); setSelectedIds([id]);
     const targetZoom = 18;
     const targetScale = baseScale * targetZoom;
     setCamera({ zoom: targetZoom, panX: (WORLD / 2 - point.x - 0.5) * targetScale, panY: (WORLD / 2 - point.y - 0.5) * targetScale });
-  }, [baseScale, dimensions]);
+  }, [baseScale, dimensions, query]);
 
   useEffect(() => {
     const observer = new MutationObserver(() => setThemeRevision((value) => value + 1));
@@ -518,7 +524,7 @@ export default function PixelMap() {
   const statusLabel = selected && pixelLoading ? "Loading…" : selected && !pixelRecord ? isSupabaseConfigured() ? "Unavailable" : "Connect Supabase" : pixelRecord?.status === "owned" ? "Owned" : pixelRecord?.status === "listed" ? "Listed" : "Open";
 
   return <div className="explore-shell">
-    <header className="explore-header"><div><h1>Explore the universe</h1><p>Inspect pixel ownership, availability and current listings across the map.</p></div><div className="universe-count"><strong className="financial-data">1,000,000</strong><span>unique coordinates</span></div></header>
+    <header className="explore-header"><div><h1>Pixel map</h1></div></header>
     <form className="map-search" onSubmit={searchPixel}><Search size={15} /><input value={searchValue} onChange={(event) => setSearchValue(event.target.value)} aria-label="Find pixel by ID or coordinates" placeholder="Pixel ID or X, Y coordinates" /><button type="submit">Find</button></form>
     {mapError && <p className="market-notice error map-error" role="status">{mapError}</p>}
     {mapLoadError && <div className="market-notice error map-error" role="status">
@@ -537,12 +543,12 @@ export default function PixelMap() {
           })}
           {hovered && hoverScreen && <div className="map-tooltip" style={{ left: Math.min(hoverScreen.x + 14, dimensions.width - 235), top: Math.max(hoverScreen.y - 112, 8) }}><strong>Pixel #{String(hovered.y * WORLD + hovered.x + 1).padStart(6, "0")}</strong><span>Coordinates {hovered.x}, {hovered.y}</span><span>Status · {hoverRecord?.status ?? tooltipPixel?.status ?? (isSupabaseConfigured() ? "Loading…" : "Available")}</span><span className="tooltip-color"><i style={{ backgroundColor: displayColor(hoverRecord ?? tooltipPixel) }} />Color · {displayColor(hoverRecord ?? tooltipPixel)}</span><span>Owner · {hoverRecord ? hoverRecord.is_mine ? `You (@${hoverRecord.owner_username})` : hoverRecord.owner_username ? `@${hoverRecord.owner_username}` : "Unowned" : isSupabaseConfigured() ? "Loading…" : "Unavailable"}</span>{(hoverRecord?.asking_price_cents ?? tooltipPixel?.asking_price_cents) != null && <span>Asking · {new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format((hoverRecord?.asking_price_cents ?? tooltipPixel?.asking_price_cents ?? 0) / 100)}</span>}</div>}
           <div className="map-floating-toolbar" aria-label="Map tools"><button aria-label="Zoom in" onClick={() => animateZoom(1.4)}><Plus size={16} /></button><span>{Math.round(camera.zoom * 100)}%</span><button aria-label="Zoom out" onClick={() => animateZoom(1 / 1.4)}><Minus size={16} /></button><button aria-label="Center map" onClick={() => centerOn(selected ?? { x: 499, y: 499 }, Math.max(camera.zoom, 12))}><LocateFixed size={15} /></button><button aria-label="Reset map view" onClick={() => { setCamera({ zoom: 1, panX: 0, panY: 0 }); setSelectionRect(null); }}><RotateCcw size={14} /></button><button className={selectionMode ? "active" : ""} aria-label={selectionMode ? "Disable area selection" : "Enable area selection"} onClick={() => setSelectionMode((enabled) => !enabled)}><SquareDashedMousePointer size={15} /></button></div>
-          <div className="map-map-label"><Crosshair size={12} />{selected ? `${selected.x}, ${selected.y}` : "1000 × 1000"} <span>· {selectionCount} selected</span></div>
+          {(selected || selectionCount > 0) && <div className="map-map-label"><Crosshair size={12} />{selected ? `${selected.x}, ${selected.y}` : ""} {selectionCount > 0 && <span>· {selectionCount} selected</span>}</div>}
         </div>
         <div className="map-controls"><span className="map-hint">{selectionMode ? "Drag a rectangle to select · up to 100 pixels" : "Drag to move · Tap pixels to add to your selection · Pinch to zoom"}</span><span className="map-hint" role="status">{mapLoading ? "Loading pixels…" : "Grid guides every " + (scale >= 0.3 ? "10" : "100") + " pixels"}</span></div>
       </div>
       <aside className={`pixel-panel ${detailsOpen ? "details-open" : ""}`} aria-live="polite"><div className="panel-top"><span>PIXEL DETAILS</span>{selected && <><span className={`available-dot ${pixelRecord?.status === "owned" ? "owned" : ""}`} />{statusLabel.toUpperCase()}</>}<button className="details-toggle" onClick={() => setDetailsOpen(v => !v)} aria-expanded={detailsOpen}>{detailsOpen ? "Collapse" : "Expand"}</button></div>
-          {pixelId ? <><div className="selected-id"><small>PIXEL ID {selected ? "· SELECTED" : "· HOVER"}</small><strong className="financial-data">#{String(pixelId).padStart(6, "0")}</strong></div><div className="detail-list"><div><span>Coordinates</span><strong className="financial-data">{(selected ?? hovered)?.x}, {(selected ?? hovered)?.y}</strong></div><div><span>Availability</span><strong>{selected ? statusLabel : "Tap for details"}</strong></div><div><span>{pixelRecord?.status === "listed" ? "Asking price" : "Purchase price"}</span><strong className="financial-data">{pixelRecord?.asking_price_cents != null ? new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(pixelRecord.asking_price_cents / 100) : pixelRecord?.primary_price_cents != null ? new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(pixelRecord.primary_price_cents / 100) : "Not listed"}</strong></div><div><span>Owner</span><strong>{pixelRecord?.owner_username ? pixelRecord.is_mine ? `You (@${pixelRecord.owner_username})` : `@${pixelRecord.owner_username}` : selected && pixelRecord?.status === "available" ? "Unowned" : selected && !pixelRecord && isSupabaseConfigured() ? "Unavailable" : "—"}</strong></div><div><span>Color</span><strong className="color-readout"><i style={{ backgroundColor: displayColor(pixelRecord ?? tooltipPixel) }} />{displayColor(pixelRecord ?? tooltipPixel)}</strong></div><div><span>Recorded ownership changes</span><strong>{pixelRecord?.ownership_changes ?? "—"}</strong></div></div>
+          {pixelId ? <><div className="selected-id"><small>PIXEL ID {selected ? "· SELECTED" : "· HOVER"}</small><strong className="financial-data">#{String(pixelId).padStart(6, "0")}</strong></div><div className="detail-list"><div><span>Coordinates</span><strong className="financial-data">{(selected ?? hovered)?.x}, {(selected ?? hovered)?.y}</strong></div><div><span>Availability</span><strong>{selected ? statusLabel : "Tap for details"}</strong></div><div><span>{pixelRecord?.status === "listed" ? "Asking price" : "Purchase price"}</span><strong className="financial-data">{pixelRecord?.asking_price_cents != null ? new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(pixelRecord.asking_price_cents / 100) : pixelRecord?.primary_price_cents != null ? new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(pixelRecord.primary_price_cents / 100) : "Not listed"}</strong></div><div><span>Owner</span><strong>{pixelRecord?.owner_username ? pixelRecord.is_mine ? `You (@${pixelRecord.owner_username})` : `@${pixelRecord.owner_username}` : selected && pixelRecord?.status === "available" ? "Unowned" : selected && !pixelRecord && isSupabaseConfigured() ? "Unavailable" : "—"}</strong></div><div><span>Color</span><strong className="color-readout"><i style={{ backgroundColor: displayColor(pixelRecord ?? tooltipPixel) }} />{displayColor(pixelRecord ?? tooltipPixel)}</strong></div></div>
           {selectionCount > 0 && <div className="selection-count-card"><strong>{selectionCount} selected · {selectionError || (selectionTotal == null ? "Loading price…" : new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(selectionTotal / 100))}</strong><button onClick={() => { setSelectedIds([]); setSelected(null); }}>Clear</button></div>}
           {purchaseNotice && <p className="market-notice success">{purchaseNotice}</p>}
           {selectionCount > 0 && <button className="purchase-button" onClick={buySelection} disabled={bulkBusy || !selectionBuyable}>{bulkBusy ? "Purchasing selection…" : `Buy ${selectionCount} selected pixel${selectionCount === 1 ? "" : "s"}`}<span>Demo credits</span></button>}
@@ -550,11 +556,10 @@ export default function PixelMap() {
           {selected && pixelRecord?.status === "owned" && !pixelRecord.is_mine ? <button className="purchase-button" disabled>Owned pixel <span>Not currently listed</span></button> : <Link className="purchase-button" href={`/marketplace?pixel=${pixelId}`}>{pixelRecord?.status === "listed" ? "Open listing" : pixelRecord?.is_mine ? "Manage your pixel" : "Open marketplace"}<span>Demo credits only</span></Link>}
           {pixelRecord?.status === "owned" && pixelRecord.is_mine && <Link className="map-action-link" href={`/marketplace?pixel=${pixelId}`}>List this pixel for sale →</Link>}
         </> : <div className="select-prompt"><span className="select-target">＋</span><h2>Select a pixel</h2><p>Choose a coordinate to inspect its status, owner, color, and marketplace activity.</p></div>}
-        <div className="panel-foot">Only public profile information appears here. Pixel ownership and color are shared database records.</div>
       </aside>
     </section>
-    {selected && pixelId && <PixelHistory key={pixelId} pixel={pixelId}/>}
-    <div className="map-disclaimer">Each pixel ID is permanent and follows its 1000 × 1000 coordinate. Purchase and listing actions use demo credits only.</div>
+
+
   </div>;
 }
 
@@ -578,9 +583,3 @@ function PixelColorEditor({ color, count, busy, onApply }: { color: string; coun
   </section>;
 }
 
-function PixelHistory({pixel}:{pixel:number}) {
-  const [open,setOpen]=useState(false);
-  return <details onToggle={e=>setOpen(e.currentTarget.open)}><summary className="map-action-link">Pixel #{String(pixel).padStart(6,"0")} · Sale history</summary>
-    {open && <MarketChart pixel={pixel} title={"Pixel #"+String(pixel).padStart(6,"0")} subtitle="Completed sales for this coordinate."/>}
-  </details>;
-}

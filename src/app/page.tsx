@@ -1,7 +1,7 @@
-import HomeExperience from "@/components/home/HomeExperience";
+import ExplorePage from "./explore/page";
 
-export const metadata = { title: "The Global Pixel — A Global Marketplace for Digital Ownership" };
+export const metadata = {title: "Map — The Global Pixel"};
 
 export default function Home() {
-  return <HomeExperience />;
+  return <ExplorePage/>;
 }

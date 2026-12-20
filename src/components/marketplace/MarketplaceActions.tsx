@@ -1,8 +1,8 @@
 "use client";
 import {useEffect,useRef,useState,type MouseEvent} from "react";
 import Link from "next/link";
-import {useRouter} from "next/navigation";
-import {ArrowRight,Check,ShoppingBag,Tag,X} from "lucide-react";
+
+import {ArrowRight,Check,Tag,X} from "lucide-react";
 import {createClient} from "@/lib/supabase/client";
 import {parsePixelId,parseUsdCents} from "@/lib/marketplace/forms";
 import {formatPixelId,matchesPixelId} from "@/lib/marketplace/pixel-id";
@@ -11,20 +11,20 @@ import styles from "./marketplace-flows.module.css";
 type OwnedPixel={id:number;x:number;y:number;status:string;color:string};
 type Detail={pixel_id:number;x:number;y:number;status:string;is_mine:boolean};
 type Created={id:string;pixel:number;price:number|null;active:boolean};
-type Step="buy"|"buyId"|"choose"|"confirm"|"price"|"success"|"discard"|null;
+type Step="choose"|"confirm"|"price"|"success"|"discard"|null;
 const money=(c:number)=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(c/100);
 const pixelLabel=formatPixelId;
 const message=(e:unknown)=>e && typeof e==="object" && "message" in e && typeof e.message==="string"?e.message:"Something went wrong. Please try again.";
-type Props={signedIn:boolean;ready:boolean;initialPixel:string;onListings:()=>void;onViewListing:(pixel:number)=>void;onCreated:()=>void};
-export default function MarketplaceActions({signedIn,ready,initialPixel,onListings,onViewListing,onCreated}:Props) {
-  const router=useRouter();
+type Props={signedIn:boolean;ready:boolean;initialPixel:string;onViewListing:(pixel:number)=>void;onCreated:()=>void};
+export default function MarketplaceActions({signedIn,ready,initialPixel,onViewListing,onCreated}:Props) {
+
   const [step,setStep]=useState<Step>(null),[previous,setPrevious]=useState<Step>(null);
   const [id,setId]=useState(""),[price,setPrice]=useState(""),[selected,setSelected]=useState<Detail|null>(null);
   const [owned,setOwned]=useState<OwnedPixel[]>([]),[collection,setCollection]=useState<"idle"|"loading"|"ready"|"error">("idle");
   const [search,setSearch]=useState(""),[error,setError]=useState(""),[busy,setBusy]=useState(false),[created,setCreated]=useState<Created|null>(null);
   const dialog=useRef<HTMLDialogElement>(null),heading=useRef<HTMLHeadingElement>(null),opener=useRef<HTMLButtonElement|null>(null);
   const lookupController=useRef<AbortController|null>(null),pending=useRef(false);
-  const sellOpen=step==="choose"||step==="confirm"||step==="price"||(step==="discard"&&previous!==null&&previous!=="buy"&&previous!=="buyId");
+  const sellOpen=step==="choose"||step==="confirm"||step==="price"||(step==="discard"&&previous!==null);
   useEffect(()=>{
     const d=dialog.current;if(!d)return;
     if(step&&!d.open)d.showModal();
@@ -44,8 +44,8 @@ export default function MarketplaceActions({signedIn,ready,initialPixel,onListin
     void load();return ()=>controller.abort();
   },[sellOpen,signedIn]);
   useEffect(()=>()=>lookupController.current?.abort(),[]);
-  function open(which:"buy"|"choose",event:MouseEvent<HTMLButtonElement>){
-    opener.current=event.currentTarget;setError("");setId(which==="choose"?initialPixel:"");setPrice("");setSelected(null);setSearch("");setCreated(null);setPrevious(null);setStep(which);
+  function open(event:MouseEvent<HTMLButtonElement>){
+    opener.current=event.currentTarget;setError("");setId(initialPixel);setPrice("");setSelected(null);setSearch("");setCreated(null);setPrevious(null);setStep("choose");
   }
   function finish(){
     if(pending.current)return;
@@ -55,21 +55,12 @@ export default function MarketplaceActions({signedIn,ready,initialPixel,onListin
   function closeRequested(){
     if(pending.current)return;
     if(step==="discard"){setStep(previous);setPrevious(null);return;}
-    if((step==="choose"&&(id||selected))||step==="confirm"||step==="price"||(step==="buyId"&&id)){
+    if((step==="choose"&&(id||selected))||step==="confirm"||step==="price"){
       lookupController.current?.abort();setBusy(false);setPrevious(step);setStep("discard");return;
     }
     finish();
   }
   function go(next:Step){setError("");setStep(next);}
-  function buyMap(pixel?:number) {
-    finish();
-    router.push("/explore/"+(pixel?"?pixel="+pixel:""));
-  }
-  function enterBuyId(e:React.FormEvent){
-    e.preventDefault();const parsed=parsePixelId(id);
-    if(parsed===null){setError("Enter a whole Pixel ID between 1 and 1,000,000.");return;}
-    buyMap(parsed);
-  }
   async function choosePixel(raw:string){
     const parsed=parsePixelId(raw);
     if(parsed===null){setError("Enter a whole Pixel ID between 1 and 1,000,000.");return;}
@@ -109,29 +100,20 @@ export default function MarketplaceActions({signedIn,ready,initialPixel,onListin
     finally{pending.current=false;setBusy(false);}
   }
   const matches=owned.filter(p=>p.status==="owned"&&matchesPixelId(p.id,search)).slice(0,30);
-  const title=step==="buy"?"Buy TGP":step==="buyId"?"Enter Pixel ID":step==="choose"?"Choose pixel that you want to sell":step==="confirm"?"Confirm pixel selection":step==="price"?"What price you want to set for that pixel?":step==="success"?"PIXEL SUCCESSFULLY LISTED":"Discard this draft?";
+  const title=step==="choose"?"List a pixel":step==="confirm"?"Confirm pixel selection":step==="price"?"Set asking price":step==="success"?"Listing created":"Discard this draft?";
   return <>
     <div className={styles.actions}>
-      <button className={styles.primary} onClick={e=>open("buy",e)}><ShoppingBag size={18}/> BUY TGP <ArrowRight size={16}/></button>
-      <button className={styles.primary} onClick={e=>open("choose",e)}><Tag size={18}/> SELL TGP <ArrowRight size={16}/></button>
+
+      <button className={styles.primary} onClick={open}><Tag size={16}/> List a pixel</button>
     </div>
     <dialog ref={dialog} className={styles.dialog} aria-labelledby="market-flow-title"
       onCancel={e=>{e.preventDefault();closeRequested();}}
       onClick={e=>{if(e.target===e.currentTarget)closeRequested();}}>
       {step&&<div className={styles.body}>
-        <div className={styles.top}><span>{step==="buy"||step==="buyId"?"BUY TGP":step==="success"?"LISTING CREATED":"SELL TGP"}</span>
+        <div className={styles.top}><span>{step==="success"?"Listing created":"Marketplace"}</span>
           <button type="button" className={styles.close} aria-label="Close dialog" disabled={busy&&pending.current} onClick={closeRequested}><X size={19}/></button></div>
         <h2 id="market-flow-title" ref={heading} tabIndex={-1}>{title}</h2>
         {error&&<p className={styles.error} role="alert">{error}</p>}
-        {step==="buy"&&<div className={styles.options}>
-          <button onClick={()=>buyMap()}><span><b>CHOOSE ON MAP</b><small>Explore available pixels on the global map.</small></span><ArrowRight size={17}/></button>
-          <button onClick={()=>{setId("");go("buyId");}}><span><b>ENTER PIXEL ID</b><small>Go directly to a specific coordinate.</small></span><ArrowRight size={17}/></button>
-          <button onClick={()=>{finish();onListings();}}><span><b>VIEW ACTIVE LISTINGS</b><small>Browse pixels currently offered for sale.</small></span><ArrowRight size={17}/></button>
-        </div>}
-        {step==="buyId"&&<form onSubmit={enterBuyId} className={styles.form}>
-          <label>Pixel ID<input inputMode="numeric" value={id} onChange={e=>setId(e.target.value)} placeholder="1 – 1,000,000" autoFocus/></label>
-          <div className={styles.footer}><button type="button" onClick={()=>go("buy")}>BACK</button><button className={styles.primary}>OPEN ON MAP</button></div>
-        </form>}
         {step==="choose"&&(!signedIn?<div className={styles.form}><p>Sign in to select a pixel from your collection.</p><Link className={styles.primary} href="/account-access/">SIGN IN</Link></div>:<div className={styles.form}>
           <p>Enter an ID or choose an eligible pixel from your collection.</p>
           <form onSubmit={e=>{e.preventDefault();void choosePixel(id);}}>
