@@ -27,7 +27,7 @@ const FILTERS: { value: MapFilter; label: string }[] = [
 ];
 const COLOR_PRESETS = [DEFAULT_COLOR, "#8EB7FF", "#68D7B5", "#F4C95D", "#F28B82", "#D6A5F5", "#F1A7CE", "#344054"];
 
-export default function PixelMap() {
+export default function PixelMap({mapOnly = false}: {mapOnly?: boolean}) {
   const query = useSearchParams().toString();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const rasterRef = useRef<HTMLCanvasElement | null>(null);
@@ -523,7 +523,7 @@ export default function PixelMap() {
   const canEditColor = Boolean(selectedIds.length > 0 && pixelRecord?.is_mine);
   const statusLabel = selected && pixelLoading ? "Loading…" : selected && !pixelRecord ? isSupabaseConfigured() ? "Unavailable" : "Connect Supabase" : pixelRecord?.status === "owned" ? "Owned" : pixelRecord?.status === "listed" ? "Listed" : "Open";
 
-  return <div className="explore-shell">
+  return <div className={`explore-shell ${mapOnly ? "map-only" : ""} ${mapOnly && selected ? "map-only-selected" : ""}`}>
     <header className="explore-header"><div><h1>Pixel map</h1></div></header>
     <form className="map-search" onSubmit={searchPixel}><Search size={15} /><input value={searchValue} onChange={(event) => setSearchValue(event.target.value)} aria-label="Find pixel by ID or coordinates" placeholder="Pixel ID or X, Y coordinates" /><button type="submit">Find</button></form>
     {mapError && <p className="market-notice error map-error" role="status">{mapError}</p>}
