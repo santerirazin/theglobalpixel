@@ -10,6 +10,8 @@
   backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
 }
 .brand,.footerBrand{display:grid;gap:3px;min-width:0}
+.brand{display:flex;align-items:center;gap:9px}
+.brandIcon{display:block;width:22px;height:22px;flex:none;color:#f5f5f7}
 .wordmark,.footerMark{font-weight:620;letter-spacing:.035em;line-height:1.15}
 .wordmark{font-size:clamp(16px,1.65vw,23px)}
 .tagline{font-size:12px;color:var(--muted);line-height:1.3}
@@ -99,7 +101,7 @@
 .detail{display:grid;gap:10px}.detail h3{font-size:20px}
 .detailText{font-size:14px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
 .detailLinks{display:grid;gap:5px}.detailLinks a{display:flex;align-items:center;gap:4px;color:#d0dcf5;font-size:13px;overflow-wrap:anywhere}
-.notice,.toast,.hint,.sampleLabel{
+.notice,.toast,.hint{
   position:absolute;z-index:3;border:1px solid var(--line);background:#242429;color:white;
   border-radius:12px;padding:9px 13px;font-size:13px;max-width:90%;
 }
@@ -107,7 +109,6 @@
 .toast{bottom:65px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:7px;animation:appear .2s ease-out}
 .hint{top:12px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;white-space:nowrap;padding:4px 6px 4px 12px}
 .hint .iconButton{width:28px;height:28px}
-.sampleLabel{bottom:16px;left:16px;color:var(--muted);padding:6px 10px}
 @keyframes appear{from{opacity:0;translate:0 5px}to{opacity:1;translate:0 0}}
 @media(max-width:850px){
   .header{gap:12px;padding:12px 16px;grid-template-columns:minmax(0,1fr) minmax(160px,1fr) auto}
@@ -152,6 +153,7 @@
 .wallInfo p{margin:0 0 3px}.wallInfo strong{font-weight:550;color:#f5f5f7}.wallInfo span{font-size:12px;color:#91919b}
 .footer{min-height:44px;background:#050505;border-color:#222;padding:8px 24px}
 .footerBrand{display:flex;align-items:center;gap:8px}.footerMark{letter-spacing:0;font-size:13px;font-weight:550}
+.footerIdentity{display:inline-flex;align-items:center;gap:7px}.footerIcon{display:block;width:18px;height:18px;flex:none;color:#f5f5f7}
 @media(max-width:600px){
   .header{padding:9px 13px;gap:8px}
   .search{max-width:none}.searchControl input{font-size:16px}

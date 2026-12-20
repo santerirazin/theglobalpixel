@@ -9,29 +9,29 @@ import {readSharedCards, readSharedImage, publishSharedCard, updateSharedCard, c
 import {createClient} from "@/lib/supabase/client";
 import {CARD_PRICE_CENTS} from "@/lib/cards/wall-state";
 import {parseCardNumber} from "@/lib/cards/geometry";
-import {makeSampleCards} from "@/lib/cards/sample-cards";
 import WallCamera, {type WallControls} from "./WallCamera";
 import CardEditor, {dollars} from "./CardEditor";
 import CountryFlag from "./CountryFlag";
+import BrandMark from "./BrandMark";
 import styles from "./wall.module.css";
 
-function CardDetail({card,sample,onEdit}:{card:LocalCard;sample:boolean;onEdit:()=>void}) {
+function CardDetail({card,onEdit}:{card:LocalCard;onEdit:()=>void}) {
   const [url,setUrl]=useState("");
   useEffect(()=>{
     let active=true;
     let objectUrl="";
     const show=(image:Blob)=>{if(!active)return; if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=URL.createObjectURL(image);setUrl(objectUrl);};
     show(card.image);
-    if(!sample)void readSharedImage(card.id).then(show).catch(()=>{});
+    void readSharedImage(card.id).then(show).catch(()=>{});
     return ()=>{active=false;if(objectUrl)URL.revokeObjectURL(objectUrl);};
-  },[card.image,card.id,sample]);
+  },[card.image,card.id]);
   return <div className={styles.detail}>
     {url&&<div className={styles.previewLarge}><Image src={url} alt={card.name} fill unoptimized/></div>}
     <h3>{card.name}</h3>
     {card.country&&<CountryFlag key={card.country} code={card.country}/>}
     {card.information&&<p className={styles.detailText}>{card.information}</p>}
     {card.links.length>0&&<div className={styles.detailLinks}>{card.links.map((link,index)=><a key={index} href={link.url} target="_blank" rel="noopener noreferrer">{link.label||link.url} <ArrowUpRight size={14}/></a>)}</div>}
-    {sample?<p className={styles.muted}>Sample card</p>:<button className={styles.secondary} onClick={onEdit}>Edit card</button>}
+    <button className={styles.secondary} onClick={onEdit}>Edit card</button>
   </div>;
 }
 
@@ -47,8 +47,6 @@ export default function GlobalCardWall() {
   const [editSession,setEditSession]=useState("");
   const [verifyError,setVerifyError]=useState("");
   const [verifying,setVerifying]=useState(false);
-  const [samples,setSamples]=useState<LocalCard[]>([]);
-  const [sampleMode,setSampleMode]=useState(false);
   const [success,setSuccess]=useState("");
   const [query,setQuery]=useState("");
   const [searchError,setSearchError]=useState("");
@@ -57,9 +55,8 @@ export default function GlobalCardWall() {
   const searchInput=useRef<HTMLInputElement>(null);
   const camera=useRef<WallControls>(null);
   const verifyDialog=useRef<HTMLDialogElement>(null);
-  const cards=useMemo(()=>sampleMode?[...wall.cards,...samples.filter(s=>!wall.cards.some(c=>c.id===s.id))]:wall.cards,[wall.cards,samples,sampleMode]);
+  const cards=useMemo(()=>wall.cards,[wall.cards]);
   const selectedCard=cards.find(card=>card.id===selected);
-  const isSample=!!selectedCard&&!wall.cards.some(card=>card.id===selectedCard.id);
   useEffect(()=>{
     if(verifyCard&&!verifyDialog.current?.open)verifyDialog.current?.showModal();
     else if(!verifyCard&&verifyDialog.current?.open)verifyDialog.current.close();
@@ -113,17 +110,10 @@ export default function GlobalCardWall() {
     } catch(e) {setVerifyError(e instanceof Error?e.message:"Could not verify the code.");}
     finally {setVerifying(false);}
   }
-  async function toggleSamples() {
-    if(!sampleMode&&!samples.length) {
-      try {setSamples(await makeSampleCards());}
-      catch {setError("Sample cards could not be prepared.");return;}
-    }
-    setSampleMode(!sampleMode);setSelected(null);
-  }
   function choose() {setSelected(null);setChoosing(true);camera.current?.reset();}
   return <main className={styles.page}>
     <header className={styles.header}>
-      <button className={styles.brand} onClick={()=>{setSelected(null);setChoosing(false);camera.current?.reset();}} aria-label="Global Card Wall, show the whole wall"><span className={styles.wordmark}>Global Card Wall</span></button>
+      <button className={styles.brand} onClick={()=>{setSelected(null);setChoosing(false);camera.current?.reset();}} aria-label="cardwall.page, show the whole wall"><BrandMark className={styles.brandIcon}/><span className={styles.wordmark}>cardwall.page</span></button>
       <form className={styles.search} role="search" onSubmit={search} noValidate>
         <div className={styles.searchControl}>
           <button type="submit" className={styles.searchAction} aria-label="Find card"><Search size={18}/></button>
@@ -144,21 +134,20 @@ export default function GlobalCardWall() {
       </form>
       <div className={styles.headerAction}><span className={styles.priceLabel}>$5.00 per card</span><button className={styles.primary} onClick={choose}>Buy a card</button></div>
     </header>
-    <section className={styles.wallArea} aria-label="Global Card Wall">
+      <section className={styles.wallArea} aria-label="cardwall.page card wall">
       <WallCamera ref={camera} cards={cards} selected={selected} onSelect={id=>{setSelected(id);setChoosing(false);}}/>
       {!choosing&&selected===null&&<div className={styles.wallInfo}><p>There are only 10,000 places on this global wall. <strong>Choose yours.</strong></p><span>{(10000-cards.length).toLocaleString("en-US")} available</span></div>}
       {choosing&&selected===null&&<div className={styles.hint}>Select an available card <button className={styles.iconButton} onClick={()=>setChoosing(false)} aria-label="Dismiss"><X size={16}/></button></div>}
       {selected!==null&&!editor&&<aside className={styles.selection} aria-label="Selected card">
         <div className={styles.selectionHead}><div><div className={styles.eyebrow}>Card details</div><h2>#{selected.toLocaleString("en-US")}</h2></div>
           <button className={styles.iconButton} aria-label="Close selection" onClick={()=>setSelected(null)}><X size={18}/></button></div>
-        {selectedCard?<CardDetail card={selectedCard} sample={isSample} onEdit={()=>{setVerifyCard(selectedCard);setEditCode("");setVerifyError("");}}/>:<>
+        {selectedCard?<CardDetail card={selectedCard} onEdit={()=>{setVerifyCard(selectedCard);setEditCode("");setVerifyError("");}}/>:<>
           <div className={styles.summary}><div><span>Price</span><strong>{dollars(CARD_PRICE_CENTS)}</strong></div></div>
           <button className={styles.primary} disabled={!loaded||!!error} onClick={()=>setEditor("purchase")}>Buy card</button>
         </>}
       </aside>}
       {error&&<div className={styles.notice} role="alert">{error}</div>}
       {success&&<div className={styles.toast} role="status"><Check size={17}/> {success}</div>}
-      {sampleMode&&<div className={styles.sampleLabel}>Sample preview</div>}
     </section>
     {verifyCard&&!editor&&<dialog ref={verifyDialog} className={styles.dialog} aria-labelledby="verify-card-title" onCancel={event=>{event.preventDefault();setVerifyCard(null);setEditCode("");}}>
       <div className={styles.dialogHead}><div><div className={styles.eyebrow}>Card #{verifyCard.id.toLocaleString("en-US")}</div><h2 id="verify-card-title">Verify card ownership</h2></div>
@@ -171,8 +160,8 @@ export default function GlobalCardWall() {
       </form>
     </dialog>}
     <footer className={styles.footer}>
-      <div className={styles.footerBrand}><span className={styles.footerMark}>Global Card Wall</span><span className={styles.tagline}>10,000 Cards. One Global Wall.</span></div>
-      <nav className={styles.footerLinks} aria-label="Guides"><Link href="/about/">About</Link><Link href="/help/">FAQ</Link><button onClick={()=>void toggleSamples()}>{sampleMode?"Hide samples":"Preview samples"}</button></nav>
+      <div className={styles.footerBrand}><span className={styles.footerIdentity}><BrandMark className={styles.footerIcon}/><span className={styles.footerMark}>cardwall.page</span></span><span className={styles.tagline}>10,000 numbered cards on one shared wall.</span></div>
+      <nav className={styles.footerLinks} aria-label="Guides"><Link href="/about/">About</Link><Link href="/help/">FAQ</Link></nav>
     </footer>
     {editor&&selected!==null&&<CardEditor key={editor+selected} id={selected}
       wall={editor==="edit"&&editCard?{...wall,cards:wall.cards.map(c=>c.id===editCard.id?editCard:c)}:wall} editing={editor==="edit"}

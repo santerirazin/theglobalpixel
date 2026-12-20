@@ -115,7 +115,7 @@ export default function CardEditor({id,wall,editing,onClose,onSave}:Props) {
       <div className={styles.actions}><button className={styles.secondary} onClick={()=>setConfirm(false)} disabled={busy}>Back</button>
       <button className={styles.primary} onClick={()=>void save()} disabled={busy}>{busy?"Saving…":editing?"Confirm card editing · $1.00":"Confirm purchase"}</button></div>
     </div>:<form className={styles.form} onSubmit={review}>
-      <p className={styles.muted}>Your image will appear on the GLOBAL CARD WALL. Additional information will be visible when someone opens your card.</p>
+      <p className={styles.muted}>Your image will appear on cardwall.page. Additional information will be visible when someone opens your card.</p>
       <label className={styles.fieldLabel}>Main image <span>Required</span></label>
       <p className={styles.muted}>The whole image is kept. If its shape does not match the card, empty space will remain around it.</p>
       <div className={styles.dropzone+(dragging?" "+styles.dragging:"")}
